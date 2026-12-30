@@ -26,6 +26,7 @@ from .memory import Memory
 from .people import People
 from .sorting import Sorting
 from .state import State
+from .tasks import Tasks
 from .update import Updates
 from .view import View
 
@@ -44,6 +45,7 @@ class Assistant:
         self.updates = Updates(kit, digest, self.drafts, self.briefs)
         self.answers = Answers(kit, digest, lambda: self.updates.running)
         self.actions = Actions(kit, self.filing)
+        self.tasks = Tasks(kit)
         self.compare = Compare(kit, self.sorting).run
         self.view = View(kit, self.updates, self.answers, self.drafts).build
 

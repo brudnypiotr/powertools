@@ -49,6 +49,8 @@ DEFAULTS: dict = {
     "jira_max_attachment_mb": 25,
     "ai_provider": "",           # "" = not chosen yet (local); "local" = Ollama; "copilot" = GitHub Copilot (text leaves the laptop)
     "copilot_model": "gpt-6-luna",
+    "copilot_model_background": "",  # cheap model for what nothing depends on (matter names, matter state, notes); "" = copilot_model
+    "copilot_model_decisions": "",   # model that decides what is open, closed, merged or important; "" = copilot_model
     "copilot_effort": "low",     # reasoning effort; "" = the model's default
     "copilot_daily_credits": 80, # AI credits per day, 0 = no limit
     "memory_dir": "",            # "" = Documents\\powertools\\memory (never the export folder: that one may be a shared inbox)
@@ -112,6 +114,11 @@ def model_name(key: str, value):
     return value
 
 
+def maybe_model(key: str, value):
+    value = str(value).strip()
+    return model_name(key, value) if value else ""
+
+
 def words(key: str, value):
     if not isinstance(value, list):
         raise ValueError(f"{key} must be a list")
@@ -135,7 +142,7 @@ RULES = {
     "hotkey": hotkey, "wording_hotkey": hotkey, "meeting_mute_hotkey": hotkey, "model": one_of(*MODELS), "language": one_of("", "pl", "en"),
     "beam_size": whole(1, 10), "vocabulary": words, "replacements": replacements, "exclude": words,
     "meeting_final_model": one_of(*MODELS, "live"), "meeting_keep_audio_days": whole(0, 365),
-    "ai_provider": one_of("", "local", "copilot"), "copilot_model": model_name, "copilot_effort": one_of("", "low", "medium", "high"),
+    "ai_provider": one_of("", "local", "copilot"), "copilot_model": model_name, "copilot_model_background": maybe_model, "copilot_model_decisions": maybe_model, "copilot_effort": one_of("", "low", "medium", "high"),
     "copilot_daily_credits": whole(0, 5000), "llm_model": model_name, "llm_gpu": one_of("auto", "cpu"), "llm_keep_alive_min": whole(0, 120),
     "wording_mode": one_of("review", "replace"), "silence_days": whole(1, 365), "matter_quiet_days": whole(1, 365),
     "jira_url": https, "jira_max_attachment_mb": whole(1, 2000),

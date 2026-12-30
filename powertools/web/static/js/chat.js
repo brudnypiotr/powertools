@@ -1,4 +1,5 @@
-// The chat in the corner, on every tab: answers with sources, what it changed in the memory, dictation; it can grow.
+// The chat with the model, on every tab: docked on the right (a quarter of the window), floating when the window is narrow.
+// Answers with sources, what it changed in the memory, dictation; it can grow.
 import { $, api, button, draw, esc, link, say, toast } from "./core.js";
 import { undoMemory } from "./edit.js";
 import { micButton } from "./mic.js";
@@ -14,17 +15,23 @@ const IDEAS = ["What am I late with?", "Who am I waiting for, and since when?", 
 let talk = [], waiting = null, noContext = "";        // waiting: the question being answered; noContext: the item the user does not mean
 
 // ---------------------------------------------------------------- the window: open, big, its size
-const keep = { open: false, big: false, w: 400, h: 560 };
-try { Object.assign(keep, JSON.parse(localStorage.getItem("chat") || "{}")); } catch { /* the default size */ }
+const keep = { open: true, big: false, w: 400, h: 560 };
+try { Object.assign(keep, JSON.parse(localStorage.getItem("chat2") || "{}")); } catch { /* the default size */ }
+const WIDE = 1100;              // narrower: the chat floats over the page
 function place() {
-  box.classList.toggle("hidden", !keep.open);
-  box.classList.toggle("big", keep.big);
+  const ready = !!R && R.setup_done, dock = keep.open && ready && innerWidth >= WIDE;
+  box.classList.toggle("hidden", !keep.open || !ready);
+  box.classList.toggle("dock", dock);
+  box.classList.toggle("big", keep.big && !dock);
+  document.body.classList.toggle("docked", dock);
+  document.body.classList.toggle("chatbig", dock && keep.big);
   $("#chat-open").classList.toggle("hidden", keep.open || !R || !R.setup_done);
   box.style.setProperty("--w", keep.w + "px");
   box.style.setProperty("--h", keep.h + "px");
   $("#chat-big").setAttribute("aria-pressed", keep.big);
-  try { localStorage.setItem("chat", JSON.stringify(keep)); } catch { /* private window */ }
+  try { localStorage.setItem("chat2", JSON.stringify(keep)); } catch { /* private window */ }
 }
+addEventListener("resize", () => place());
 async function open(yes) {
   keep.open = yes;
   place();
@@ -39,7 +46,7 @@ $("#chat-big").addEventListener("click", () => { keep.big = !keep.big; place(); 
 $("#chat-clear").addEventListener("click", async () => { try { talk = await api("DELETE", "/api/assistant/talk"); render(); } catch (e) { say(e.message); } });
 addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (R && R.setup_done) open(!keep.open || !box.contains(document.activeElement)); }
-  if (e.key === "Escape" && box.contains(document.activeElement)) open(false);
+  if (e.key === "Escape" && box.contains(document.activeElement) && !box.classList.contains("dock")) open(false);
 });
 $("#chat-grip").addEventListener("pointerdown", (e) => {   // drag the corner
   e.preventDefault();
@@ -125,5 +132,6 @@ box.addEventListener("click", async (e) => {
   if (!b) return;
   try { await CLICK[b.dataset.c](b, row && talk.find((t) => t.id === row.dataset.id)); } catch (err) { say(err.message); }
 });
+addEventListener("selected", () => setTimeout(renderAbout));
 onLoaded(() => { if (V.sel !== noContext) noContext = ""; place(); if (keep.open) { if (!talk.length && !waiting) load(); else renderAbout(); } });
 place();

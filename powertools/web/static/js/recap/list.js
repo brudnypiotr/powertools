@@ -6,31 +6,43 @@ import { R, V, meetingsToday, onRecap, openOfMine, opened, running } from "./sto
 
 // ---------------------------------------------------------------- rows: { id, kind, title, sub, tag, hot } and i, p or d (item, promise, draft)
 const TABS = [["me", "For me"], ["wait", "Waiting"], ["chg", "Changed"]];
+const TOP = new Set();      // keys shown in Top, left out of the other groups
+const kindOf = (i) => (i.category === "waiting" ? "wait" : "me");
 const item = (kind) => (i) => {
   const who = i.person || i.people || SRC[i.source] || "";
-  return { id: i.key, i, kind, title: i.error ? "Not sorted: " + plain(i.title) : cap(i.action || i.summary || plain(i.title)),
-    sub: [who, plain(i.title)].filter(Boolean).join(", "), tag: itemTag(kind, i), hot: kind !== "closed" && (!!i.due || i.quiet), unread: !!i.unread };
+  return { id: i.key, i, kind, title: i.error ? "Not sorted: " + plain(i.title) : cap(i.name || i.action || i.summary || plain(i.title)),
+    mark: i.star ? "★" : i.prio && !i.prio_off && kind !== "closed" ? "◆" : "",
+    sub: [who, plain(i.title), i.matter_title].filter(Boolean).join(", "), tag: itemTag(kind, i), hot: kind !== "closed" && (!!i.due || i.quiet), unread: !!i.unread };
 };
 const CLOSED = { answer: "you answered", them: "they answered", resolved: "done in Jira", update: "settled" };
 function itemTag(kind, i) {
   if (kind === "closed" && CLOSED[i.done_by]) return CLOSED[i.done_by];
+  if (kind !== "closed" && !i.star && i.prio && !i.prio_off && TOP.has(i.key)) return i.prio;
   return kind === "me" && i.wrote ? "you wrote" : i.due || ago(i.last);
 }
 const promise = (p) => ({ id: "p:" + p.id, p, kind: "promise", title: cap(p.what), tag: p.due || ago(p.last), hot: !!p.due,
   sub: `${p.mine ? "You promised" + (p.to ? " " + p.to : "") : p.who + " promised"}, ${plain(p.title)}` });
 const text = (d) => ({ id: "d:" + d.id, d, kind: "text", title: d.title, sub: "Draft", tag: d.created.slice(5, 10) });
 const group = (name, rows, folded = false) => ({ name, rows, folded });
+const notTop = (l) => l.filter((i) => !TOP.has(i.key));
+function top() {     // my stars first, then what the model finds important today (at most five, with the reason)
+  const rows = [...R.stars, ...R.proposed];
+  TOP.clear();
+  rows.forEach((i) => TOP.add(i.key));
+  return rows.map((i) => item(kindOf(i))(i));
+}
 const GROUPS = {
   me: () => [
-    group("Decide", R.decisions.map(item("me"))),
-    group("Do", [...R.mine.filter((i) => i.category === "todo").map(item("me")), ...R.promised.map(promise)]),
-    group("Answer", R.mine.filter((i) => i.category === "reply").map(item("me"))),
+    group("Top today", top()),
+    group("Decide", notTop(R.decisions).map(item("me"))),
+    group("Do", [...notTop(R.mine).filter((i) => i.category === "todo").map(item("me")), ...R.promised.map(promise)]),
+    group("Answer", notTop(R.mine).filter((i) => i.category === "reply").map(item("me"))),
     group("Not sorted yet", R.unsorted.map(item("chg"))),
     group("Answered", R.answered.map(item("closed")), true),
     group("My texts", R.draft_list.filter((d) => !d.key).map(text))],
   wait: () => [
-    group("Quiet for long", R.waiting.filter((i) => i.quiet).map(item("wait"))),
-    group("Still in time", R.waiting.filter((i) => !i.quiet).map(item("wait"))),
+    group("Quiet for long", notTop(R.waiting).filter((i) => i.quiet).map(item("wait"))),
+    group("Still in time", notTop(R.waiting).filter((i) => !i.quiet).map(item("wait"))),
     group("Promised to me", R.owed.map(promise))],
   chg: () => [
     group("Changed", R.changed.map(item("chg"))),
@@ -74,11 +86,21 @@ function renderToday() {
   if (job.state === "needs_token" && V.mode !== "connect" && V.asked !== job.id) { V.asked = job.id; V.mode = "connect"; }
   segments("#today-tabs", TABS.map(([id, name]) => [id, name, shownRows(id).length]), V.tab, "seg");
   const groups = GROUPS[V.tab]().filter((g) => g.rows.length), me = V.tab === "me";
-  draw("#today-rows", [problems(job), me ? briefRow() + checkLine() : "", ...groups.map(groupHtml), me ? suggestions() : "",
+  draw("#today-rows", [problems(job), me ? briefRow() + reportRow() + checkLine() : "", ...groups.map(groupHtml), me ? suggestions() + KEYS : "",
     groups.length || !R.updated ? "" : `<div class="empty"><b>Nothing here.</b></div>`, V.tab === "chg" && R.ask_feedback ? MISSED : ""].join(""));
   renderBody();
 }
-const current = (r) => ({ ...r, kind: r.hot ? "hot" : "", current: V.mode === "item" && V.sel === r.id });
+const current = (r) => ({ ...r, title: (r.mark ? r.mark + " " : "") + r.title, kind: r.hot ? "hot" : TOP.has(r.id) && r.mark === "◆" ? "why" : "",
+  current: V.mode === "item" && V.sel === r.id });
+const KEYS = `<p class="keys"><kbd>x</kbd> done · <kbd>s</kbd> star · <kbd>l</kbd> tomorrow · <kbd>e</kbd> edit · <kbd>↑↓</kbd> move</p>`;
+function reportRow() {    // since the last Update: new, changed, closed by themselves, to settle
+  const r = R.report || {}, n = (k) => (r[k] || []).length;
+  if (!r.at || !(n("new") + n("updated") + n("closed") + n("unsure"))) return "";
+  const parts = [n("new") && `+${n("new")} new`, n("updated") && `${n("updated")} changed`, n("closed") && `${n("closed")} closed by themselves`,
+    n("unsure") && `${n("unsure")} to settle`].filter(Boolean);
+  return rowHtml({ id: "report", title: "Since the last Update", sub: parts.join(" · "), tag: n("unsure") ? "to settle" : "", kind: n("unsure") ? "hot" : "",
+    current: V.mode === "report" });
+}
 function groupHtml(g) {
   const rows = () => g.rows.map(current).map(rowHtml).join("");
   if (!g.folded) return `<h2>${esc(g.name)}</h2>${rows()}`;

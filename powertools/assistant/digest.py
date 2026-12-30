@@ -10,7 +10,8 @@ from . import skills
 from .drafts import Drafts
 from .filing import Filing
 from .kit import Kit, Part
-from .sorting import Sorting
+from .sorting import Sorting, is_open
+from .tasks import Tasks
 
 log = logging.getLogger("powertools.assistant")
 MAX_DRAFTS = 6
@@ -38,7 +39,34 @@ class Digest(Part):
         self.sorting, self.filing, self.drafts, self.progress = sorting, filing, drafts, progress
 
     def run(self, found: list[dict], job: Job, problems: list[str]) -> list[dict]:
-        """Returns what was new."""
+        """Returns what was new. What changed in the tasks goes into the report of changes."""
+        before = {i["key"]: (is_open(i), i.get("action"), i["last"]) for i in self.state.all()}
+        try:
+            return self._run(found, job, problems)
+        finally:
+            self.report(before)
+
+    def report(self, before: dict) -> None:
+        """New, changed, closed by themselves, and what the user has to settle (one more time each Update, kept for a day)."""
+        with self.state.lock:
+            r = self.state.data.setdefault("report", {})
+            for k in ("new", "updated", "closed", "unsure"):
+                r.setdefault(k, [])
+            for i in self.state.all():
+                was = before.get(i["key"])
+                if is_open(i) and was is None:
+                    r["new"].append(i["key"])
+                elif is_open(i) and was[0] and (was[1] != i.get("action") or was[2] != i["last"]):
+                    r["updated"].append(i["key"])
+                elif was and was[0] and i["status"] in ("done", "dropped") and i.get("done_by") not in (None, "you"):
+                    r["closed"].append(i["key"])
+            tasks = Tasks(self.kit)
+            r["unsure"] = [{"key": i["key"], "same": same["key"]} for i in self.state.open() if (same := tasks.same_as(i))][:20]
+            for k in ("new", "updated", "closed"):
+                r[k] = list(dict.fromkeys(r[k]))[-200:]
+            self.state.save()
+
+    def _run(self, found: list[dict], job: Job, problems: list[str]) -> list[dict]:
         todo = self.sorting.merge(found)
         job.total, job.done = len(todo), 0
         job.note(f"{len(found)} conversation(s), {len(todo)} new or changed")

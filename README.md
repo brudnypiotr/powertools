@@ -225,6 +225,21 @@ word. **I have an idea** makes a zip on
 the Desktop (your words, pasted screenshots and, if you want, a report without names or text); you send it. A copy that
 follows an organisation's own repository can also open a filled-in GitHub issue there; the public one never gets an idea.
 
+- **Tasks and projects.** Every item is a task you own: a name, the next step, until when, who, the project. What you write
+  stays when the conversation goes on. Tasks are made by hand too (tab **Tasks**: filters, groups, several at once: Done,
+  Tomorrow, Star, Move, Merge). **Merge** puts tasks into one (their conversations, notes and history; Undo or *Split* takes
+  them apart), and a merged conversation feeds the task it went into. A task fed by several conversations is never closed
+  by one of them. Every task has its history: who changed what (you, the Update, the model). Projects (the former matters)
+  can be merged as well.
+- **Top today**: your stars (★, `s` on the list) first, then at most five the model finds important today (◆, with the
+  reason: "due tomorrow", "waits 4 days"); *Not important* teaches it. Keys on the list: `x` done, `s` star, `l` tomorrow,
+  `e` edit.
+- **Since the last Update**: what is new, what changed, what closed by itself (with the reason) and the pairs that may be
+  the same task (*Merge them* / *They are different*: never merged by itself). The whole Update can be undone there.
+- **The chat is docked** on the right, a quarter of the window, on every tab (it floats when the window is narrow).
+- **Models by role** (Settings > AI, with Copilot): a cheap model for what nothing depends on (project names, the state of a
+  project, parts of a long meeting, dictation clean-up), the decision model for what is open, closed and important, and the
+  main model for texts. Empty means the main model.
 - **Several things in one conversation** are items of their own (at most four); each can be done, postponed, drafted or
   put under another matter, and keeps its place when the conversation goes on.
 - **Answered**: every 5 minutes (or *Check now*) the app looks at conversations with something open: did you write in Teams

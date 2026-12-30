@@ -40,7 +40,11 @@ async function closeDraft(r, status) {
 async function saveEdit(form) {
   const r = find(V.sel), v = (n) => form[n].value.trim();
   if (r.p) await api("POST", "/api/assistant/promise", { id: r.p.id, state: "open", what: v("action"), due: v("due") });
-  else await post(r.id, "edit", JSON.stringify({ action: v("action"), due: v("due"), person: v("person") }));
+  else {
+    const name = r.i.name || v("name") !== form.name.defaultValue ? v("name") : "";      // a name not typed follows the next step
+    await post(r.id, "edit", JSON.stringify({ name, action: v("action") || name, due: v("due"), person: v("person") }));
+    if (form.kind && form.kind.value !== r.i.category) await post(r.id, "category", form.kind.value);
+  }
   V.editing = false;
   document.activeElement.blur();
   await loadRecap();
@@ -81,7 +85,31 @@ const ITEM = {
   maybe: (r) => act(r.id, "matter", r.i.maybe),
   snooze: (r, b) => act(r.id, "snooze", plusDays(Number(b.dataset.days))),
   right: async (r) => { await act(r.id, "right"); toast("Noted"); },
+  star: async (r) => { await post(r.id, "star"); await loadRecap(); renderBody(true); },
+  merge: () => { V.merging = !V.merging; renderBody(true); },
+  split: async (r, b) => {
+    await api("POST", "/api/tasks/split", { into: r.id, key: b.dataset.key });
+    await loadRecap(); renderBody(true);
+    undoToast("Split", r.id, () => api("POST", "/api/tasks/merge", { keys: [b.dataset.key], into: r.id }));
+  },
 };
+async function mergeInto(form) {
+  const r = find(V.sel), keys = [...form.querySelectorAll("input[name=k]:checked")].map((x) => x.value);
+  if (!keys.length) return say("Tick the tasks that belong to this one");
+  await api("POST", "/api/tasks/merge", { keys, into: r.id });
+  V.merging = false;
+  await loadRecap();
+  renderBody(true);
+  undoToast(keys.length === 1 ? "Merged" : `${keys.length} merged`, r.id, async () => { for (const key of keys) await api("POST", "/api/tasks/split", { into: r.id, key }); });
+}
+async function addNote(form) {
+  const text = form.note.value.trim();
+  if (!text) return form.note.focus();
+  await api("POST", "/api/tasks/note", { key: V.sel, text });
+  form.note.value = "";
+  await loadRecap();
+  renderBody(true);
+}
 async function todayClick(e) {
   const b = e.target.closest("[data-do]");
   if (!b) return;
@@ -105,6 +133,8 @@ $("#today-body").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
   if (f.dataset.edit) { try { await saveEdit(f); } catch (err) { say(err.message); } return; }
+  if (f.dataset.merge) { try { await mergeInto(f); } catch (err) { say(err.message); } return; }
+  if (f.dataset.note) { try { await addNote(f); } catch (err) { say(err.message); } return; }
   if (f.id !== "token-form") return rewrite(f);
   try { await api("POST", "/api/graph/token", { token: f.token.value.trim() }); f.token.value = ""; tokenSaved(); } catch (err) { say(err.message); }
 });
@@ -116,6 +146,19 @@ $("#today-rows").addEventListener("click", async (e) => {
   if (fold) { opened[fold.dataset.fold] = !opened[fold.dataset.fold]; return renderToday(); }
   if (s) try { return await act(s.dataset.key, b.dataset.do, s.querySelector("input").value); } catch (err) { return say(err.message); }
   todayClick(e);
+});
+const KEYS = { x: (r) => act(r.id, "done"), s: async (r) => { await post(r.id, "star"); await loadRecap(); }, l: (r) => act(r.id, "snooze", plusDays(1)),
+  e: (r) => { V.editing = true; renderBody(true); } };
+$("#today-rows").addEventListener("keydown", async (e) => {   // a key does it to the task the focus is on
+  const row = e.target.closest(".prow"), fn = !e.ctrlKey && !e.metaKey && !e.altKey && KEYS[e.key];
+  if (!row || !fn) return;
+  const r = find(row.dataset.row);
+  if (!r || !r.i || r.kind === "closed") return;
+  e.preventDefault();
+  if (V.sel !== r.id) await showItem(r.id);
+  try { await fn(r); } catch (err) { say(err.message); }
+  const again = document.querySelector(`#today-rows [data-row="${CSS.escape(V.sel)}"]`);
+  if (again && e.key !== "e") again.focus();
 });
 $("#today-rows").addEventListener("keydown", (e) => {   // arrows walk the list
   const d = { ArrowDown: 1, ArrowUp: -1 }[e.key], rows = [...$("#today-rows").querySelectorAll(".prow")], at = rows.indexOf(document.activeElement);

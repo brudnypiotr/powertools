@@ -18,14 +18,17 @@ from . import collect, skills
 from .drafts import Drafts
 from .kit import Kit, Part
 from .state import OPEN, cat, newer
+from .tasks import record, sources_of
 from .text import alike, cut
 
 log = logging.getLogger("powertools.assistant")
-NO_ASK = {"action": "", "due": "", "person": "", "quote": "", "decision": False}
+NO_ASK = {"action": "", "due": "", "person": "", "quote": "", "decision": False, "prio": ""}
+OWN = ("action", "due", "person")      # what the user wrote stays until the user changes it
 NOTHING_IN_IT = {"category": "ignore", "commitments": [], "asks": []}
 NOT_SORTED = {"category": "fyi", "summary": "", "commitments": [], "asks": []}
 KEPT = ("matter", "matter_by", "first_seen", "draft", "status", "until", "done_at", "done_by", "category", "user_category", "summary", "action", "due",
-        "person", "quote", "decision", "commitments", "by", "unread")
+        "person", "quote", "decision", "commitments", "by", "unread", "edited", "name", "notes", "history", "star", "prio", "prio_off",
+        "sources", "same_no", "merged_into", "merged_cat", "proposed")
 SHARED = ("title", "people", "who", "kind", "last", "link", "msg_id", "count", "last_from_me", "keys", "text", "seen", "wrote")   # of a conversation
 
 
@@ -65,7 +68,7 @@ class Sorting(Part):
         old = old or {}
         item = {**new, "first_seen": clock.now(), "status": "open", **{k: old[k] for k in KEPT if k in old}, "seen": clock.now(),
                 "pending": True, "fresh": True, "moved": True}
-        if not new["last_from_me"]:
+        if not new["last_from_me"] and old.get("status") != "merged":
             item["status"] = "open"              # a new message of someone else opens it again, my own does not
             item.pop("until", None)
         # I wrote something since it was sorted, even when someone had the last word
@@ -140,7 +143,10 @@ class Sorting(Part):
 
     # ------------------------------------------------------------------ what becomes of the answer
     def _family(self, conv: dict) -> list[dict]:
-        return [conv, *self.state.children(conv["key"])]
+        """The conversation's own item, its further asks, and the tasks it was merged into."""
+        fed = [i for i in self.state.all() if i is not conv and not i.get("parent") == conv["key"] and i["status"] != "merged"
+               and i["key"] != conv["key"] and conv["key"] in sources_of(i)]
+        return [conv, *self.state.children(conv["key"]), *fed]
 
     def _open_in(self, conv: dict) -> list[dict]:
         return [i for i in self._family(conv) if is_open(i)]
@@ -184,8 +190,8 @@ class Sorting(Part):
                 self._put(i, ask, conv)
             else:
                 self._close(i, conv, was[i["key"]])
-        free = conv if conv not in before else None
-        if free and not left:
+        free = conv if conv not in before and conv["status"] != "merged" else None
+        if free and not left and conv["status"] != "merged":
             conv.update(NO_ASK)
             self._news(conv, conv)
         for ask in left:
@@ -200,7 +206,11 @@ class Sorting(Part):
 
     def _put(self, i: dict, ask: dict, conv: dict) -> None:
         changed = i.get("action") != ask["action"] or i["status"] in ("done", "dropped")
-        i.update({k: ask[k] for k in NO_ASK}, category=ask["kind"], summary=conv["summary"], by=conv.get("by", ""))
+        fresh = not i.get("category") or i["status"] in ("done", "dropped")
+        own = OWN if i.get("edited") and i["status"] not in ("done", "dropped") else ()
+        i.update({k: ask[k] for k in NO_ASK if k not in own}, category=ask["kind"], summary=conv["summary"], by=conv.get("by", ""))
+        if changed:
+            record(i, "update", ("opened: " if fresh else "changed: ") + ask["action"])
         for k in ("reviewed", "user_category", "done_at", "done_by"):
             i.pop(k, None)
         if i["status"] in ("done", "dropped"):
@@ -213,8 +223,12 @@ class Sorting(Part):
         if i is conv:
             i.update(NO_ASK | {"action": i.get("action", ""), "quote": i.get("quote", "")})
         by = "resolved" if conv.get("resolved") else "answer" if conv.get("wrote") else "them" if was == "waiting" else ""
+        if len(sources_of(i)) > 1 and not conv.get("resolved"):
+            record(i, "update", f"nothing open any more in: {conv['title'][:80]}")   # one of its conversations is not the whole task
+            return
         if (by or i is not conv) and i["status"] == "open":
             i.update(status="done", done_at=clock.now(), done_by=by or "update", was=was)
+            record(i, "update", {"resolved": "closed: done in Jira", "answer": "closed: you answered", "them": "closed: it came"}.get(by, "closed: settled"))
         if not conv["last_from_me"]:
             self._news(i, conv)
 

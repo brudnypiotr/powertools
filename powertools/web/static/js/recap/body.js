@@ -3,11 +3,12 @@ import { $, api } from "../core.js";
 import { bodyBrief } from "./brief.js";
 import { bodyConnect } from "./connect.js";
 import { bodyItem } from "./item.js";
+import { bodyReport } from "./report.js";
 import { find, renderToday } from "./list.js";
 import { R, V, select } from "./store.js";
 import { saveDraft } from "./draft.js";
 
-const BODIES = { brief: bodyBrief, item: bodyItem, connect: bodyConnect };
+const BODIES = { brief: bodyBrief, item: bodyItem, connect: bodyConnect, report: bodyReport };
 function renderBody(force) {
   if (V.mode === "item" && !find(V.sel)) V.mode = "brief";
   return (BODIES[V.mode] || bodyBrief)(force);

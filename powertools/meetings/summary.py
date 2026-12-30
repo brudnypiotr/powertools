@@ -76,9 +76,9 @@ def segments_from_md(md: str) -> list[dict]:
     return out
 
 
-def _ask(llm, system: str, user: str) -> dict:
+def _ask(llm, system: str, user: str, tier: str = "text") -> dict:
     content, _ = llm.chat(system, user, SCHEMA, priority=BACKGROUND, max_tokens=1200, num_ctx=NUM_CTX, timeout=900,
-                          task="meeting summary")
+                          task="meeting summary", tier=tier)
     data = parse_json(content)
     points = [str(p).strip() for p in data.get("key_points") or [] if str(p).strip()]
     return {"summary": str(data.get("summary") or "").strip(), "key_points": points}
@@ -98,7 +98,7 @@ def summarize(llm, meta: dict, segments: list[dict], step=lambda text: None) -> 
         notes = []
         for i, p in enumerate(parts, 1):
             step(f"summarizing part {i}/{len(parts)}")
-            n = _ask(llm, system_prompt(meta, f"part {i} of {len(parts)}"), p)
+            n = _ask(llm, system_prompt(meta, f"part {i} of {len(parts)}"), p, "background")
             notes.append(f"Part {i}:\nSummary: {n['summary']}\nPoints:\n" + "\n".join(f"- {x}" for x in n["key_points"]))
         step("joining the parts")
         result = _ask(llm, system_prompt(meta) + "\nYou get the notes of consecutive parts of the meeting, not the "

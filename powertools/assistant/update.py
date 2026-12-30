@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from .. import clock, export
+from .. import clock, export, files
 from ..graph.client import GraphError, TokenExpired
 from ..graph.service import resolve_since
 from ..jira.client import JiraError
@@ -19,6 +19,7 @@ from .briefs import Briefs
 from .digest import Digest
 from .drafts import Drafts
 from .kit import Kit, Part
+from .state import State
 
 log = logging.getLogger("powertools.assistant")
 SOURCES = ["mail", "teams", "jira", "meetings"]
@@ -85,6 +86,9 @@ class Updates(Part):
     # ------------------------------------------------------------------ the run
     def _run(self, job: Job) -> None:
         self.progress.job, plan, d = job, self._plan, self.state.data
+        if plan.began is None:                   # not again when it goes on after a token
+            self.snapshot()
+            d["report"] = {"at": clock.now(), "new": [], "updated": [], "closed": [], "unsure": []}
         plan.began = plan.began or datetime.now(timezone.utc)
         started, credits = time.time(), self._credits()
         self.progress.step("reading your profile")
@@ -112,6 +116,30 @@ class Updates(Part):
             self._write_brief(plan)
         self.progress.say("")
         job.note(f"done in {d['last']['seconds']} s")
+
+    # ------------------------------------------------------------------ undo the whole Update
+    @property
+    def _before(self):
+        return self.state.path.with_name("assistant.before-update.json")
+
+    def snapshot(self) -> None:
+        with self.state.lock:
+            files.save_json(self._before, self.state.data)
+
+    def can_undo(self) -> bool:
+        return self._before.is_file() and not self.running
+
+    def undo(self) -> None:
+        """The lists as they were before the last Update (the notes it wrote in the matters stay: each has its own Undo)."""
+        if self.running:
+            raise ValueError("an update is running")
+        if not self._before.is_file():
+            raise ValueError("there is no Update to undo")
+        with self.state.lock:
+            self.state.data.clear()
+            self.state.data.update({**State(self._before).data, "report": {}})
+            self.state.save()
+        self._before.unlink()
 
     def _write_brief(self, plan: Plan) -> None:
         """The day in five lines, so the morning is one click. The Update is done and saved by now."""
@@ -197,7 +225,7 @@ class Updates(Part):
         with self.state.lock:
             for k, i in list(self.state.data["items"].items()):
                 age = (now - export.parse_time(i["last"])).days if i.get("last") else 0
-                limit = KEEP_DAYS["closed"] if i["status"] in ("done", "dropped") else KEEP_DAYS.get(i.get("category", ""))
+                limit = KEEP_DAYS["closed"] if i["status"] in ("done", "dropped", "merged") else KEEP_DAYS.get(i.get("category", ""))
                 if limit and age > limit and not (age <= KEEP_DAYS["promise"] and self.state.open_promises(i)):
                     del self.state.data["items"][k]
 

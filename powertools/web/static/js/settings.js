@@ -20,7 +20,7 @@ async function loadSettings() {
   f.input_device.innerHTML = `<option value="">Windows default</option>` +
     [...new Set([...devices, s.input_device].filter(Boolean))].map((d) => `<option>${esc(d)}</option>`).join("");
   for (const k of ["hotkey", "model", "language", "input_device", "beam_size", "output_dir", "jira_url", "jira_email",
-    "jira_max_attachment_mb", "memory_dir", "silence_days", "matter_quiet_days", "copilot_daily_credits", "copilot_effort", "llm_gpu", "llm_keep_alive_min", "wording_hotkey", "wording_mode"]) f[k].value = s[k];
+    "jira_max_attachment_mb", "memory_dir", "silence_days", "matter_quiet_days", "copilot_daily_credits", "copilot_effort", "copilot_model_background", "copilot_model_decisions", "llm_gpu", "llm_keep_alive_min", "wording_hotkey", "wording_mode"]) f[k].value = s[k];
   for (const k of ["paste", "restore_clipboard", "open_window_on_start", "mail_attachments", "app_window", "jira_attachments",
     "small_on_cpu", "dictation_cleanup", "auto_drafts", "check_answers"]) f[k].checked = s[k];
   const llmModels = (installed, suggested) => {
@@ -53,7 +53,7 @@ settingsForm.addEventListener("submit", async (e) => {
     meeting_final_model: f.meeting_final_model.value, meeting_keep_audio_days: Number(f.meeting_keep_audio_days.value),
     meeting_mute_sync: f.meeting_mute_sync.checked, meeting_summary: f.meeting_summary.checked, meeting_mute_hotkey: f.meeting_mute_hotkey.value.trim(),
     exclude: lines(f.exclude.value), memory_dir: f.memory_dir.value.trim(), auto_drafts: f.auto_drafts.checked, check_answers: f.check_answers.checked, silence_days: Number(f.silence_days.value),
-    matter_quiet_days: Number(f.matter_quiet_days.value), copilot_daily_credits: Number(f.copilot_daily_credits.value), copilot_effort: f.copilot_effort.value,
+    matter_quiet_days: Number(f.matter_quiet_days.value), copilot_daily_credits: Number(f.copilot_daily_credits.value), copilot_effort: f.copilot_effort.value, copilot_model_background: f.copilot_model_background.value.trim(), copilot_model_decisions: f.copilot_model_decisions.value.trim(),
     llm_model: f.llm_model.value, llm_gpu: f.llm_gpu.value, llm_keep_alive_min: Number(f.llm_keep_alive_min.value),
     dictation_cleanup: f.dictation_cleanup.checked, wording_hotkey: f.wording_hotkey.value, wording_mode: f.wording_mode.value,
     replacements: lines(f.replacements.value).filter((l) => l.includes("=>"))

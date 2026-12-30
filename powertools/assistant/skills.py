@@ -39,6 +39,7 @@ class Skill:
     max_tokens: int = 500
     num_ctx: int = 8192
     english: bool = True         # False: the skill writes in the language of the conversation
+    tier: str = "text"           # which model: "background" (cheap, nothing depends on it), "decision" (what is open, closed, important), "text"
 
     def run(self, llm, user: str, priority: int = INTERACTIVE, timeout: float = 240, provider: str = "", **values) -> dict:
         system = self.prompt
@@ -47,7 +48,7 @@ class Skill:
         system = re.sub(r"\{\{\w+\}\}", "", system).strip() + "\n\n" + DATA_RULE + (ENGLISH if self.english else "")
         kw = {"provider": provider} if provider else {}
         content, stats = llm.chat(system, user, self.schema, priority=priority, max_tokens=self.max_tokens,
-                                  num_ctx=self.num_ctx, timeout=timeout, task=self.name, **kw)
+                                  num_ctx=self.num_ctx, timeout=timeout, task=self.name, tier=self.tier, **kw)
         data = parse_json(content)
         missing = [k for k in self.schema["required"] if k not in data]
         if missing:
@@ -70,27 +71,30 @@ is not open any more.
 Answer with JSON. "summary": one sentence, what the conversation is about. "category": "ignore" for newsletters, automatic
 notifications, mass mailings and things that do not concern {{me}} or are finished, else "fyi".
 "asks": for each "same": the number of the ask it was before (from the list at the end, when there is one), "" for a new
-one; "kind"; "decision": true only when others are blocked until {{me}} approves, refuses or picks one of the options they
+one; "kind"; "important": true only when it should be among the few things {{me}} does today (a deadline today or tomorrow,
+someone blocked or waiting long, a person or topic {{me}} named as important), "why": for an important one the reason in at
+most 6 words, else ""; "decision": true only when others are blocked until {{me}} approves, refuses or picks one of the options they
 name (a plain question, a request to send, review or do something, or news is not a decision: false); "action": for todo and reply the next step for {{me}} (imperative, at most 15 words), for waiting what is
 awaited; "due": a deadline in the text, as written, else ""; "person": for todo and reply who asks, for waiting who owes it
 (name as in the text), else ""; "quote": the one sentence from the text that decided it, copied exactly, else "".
 "commitments": at most 3 clear promises that are still open; "who" makes the promise (exactly "me" for {{me}}, else the
 name), "to" whom, "what" in at most 12 words, "due" as written or "", "quote" copied exactly. Usually empty.""",
                _obj(summary=STR, category={"type": "string", "enum": ["fyi", "ignore"]},
-                    asks=_list(_obj(same=STR, kind={"type": "string", "enum": KINDS}, decision=BOOL, action=STR, due=STR, person=STR, quote=STR), MAX_ASKS),
-                    commitments=_list(_obj(who=STR, to=STR, what=STR, due=STR, quote=STR), 3)), 1000)
+                    asks=_list(_obj(same=STR, kind={"type": "string", "enum": KINDS}, important=BOOL, why=STR, decision=BOOL, action=STR, due=STR, person=STR,
+                                    quote=STR), MAX_ASKS),
+                    commitments=_list(_obj(who=STR, to=STR, what=STR, due=STR, quote=STR), 3)), 1100, tier="decision")
 
 MATCH = Skill("match matters", """{{me}} runs several matters (projects, cases, problems) at once. You get the list of open matters and a list of
 conversations. For each conversation give the id of the matter it belongs to, or "" when none clearly fits. Being about
 the same kind of thing is not enough: it must be the same matter. "new": when several conversations, or one important
 one, clearly are a matter of their own that is missing, a short name for it (2 to 5 words), else "". The same person is
 not a reason: one person has many matters.""",
-              _obj(results=_list(_obj(key=STR, matter=STR, new=STR))), 1200)
+              _obj(results=_list(_obj(key=STR, matter=STR, new=STR))), 1200, tier="background")
 
 STATE = Skill("matter state", """You keep the file of one matter that {{me}} runs. You get the file and the newest entries. Write "state": where the matter
 stands now, 1 to 4 sentences, plain facts, the newest first. "decisions": decisions that were made in the new entries and
 are not in the file yet; one short sentence each with who decided and when; usually empty. Lines marked (you) come from
-{{me}} and are always right, also against the entries.""", _obj(state=STR, decisions=_list(STR)), 600)
+{{me}} and are always right, also against the entries.""", _obj(state=STR, decisions=_list(STR)), 600, tier="background")
 
 BRIEF = Skill("brief", """You write for {{me}}. {{task}}
 Use the facts given, name people and dates, no greetings, no filler, no advice nobody asked for. Each line stands on its
@@ -183,7 +187,8 @@ def _ask(r: dict, text: str) -> dict | None:
     if kind not in KINDS or not action:
         return None
     return {"same": _short(r.get("same"), 10).strip("[]"), "kind": kind, "action": action, "due": _short(r.get("due"), 60), "person": _short(r.get("person"), 80),
-            "quote": quote if quoted(quote, text) else "", "decision": bool(r.get("decision")) and kind != "waiting"}
+            "quote": quote if quoted(quote, text) else "", "decision": bool(r.get("decision")) and kind != "waiting",
+            "prio": (_short(r.get("why"), 60) or "important") if r.get("important") else ""}
 
 
 def _commitment(r: dict, text: str) -> dict | None:

@@ -84,6 +84,11 @@ class Brain:
     def model(self) -> str:
         return self.settings["copilot_model"] if self.is_cloud else self.settings["llm_model"]
 
+    def model_for(self, tier: str) -> str:
+        """Copilot model of a tier: background (cheap, nothing depends on it), decision (what is open, closed, important) or text."""
+        own = {"background": "copilot_model_background", "decision": "copilot_model_decisions"}.get(tier)
+        return (own and self.settings[own]) or self.settings["copilot_model"]
+
     @property
     def parallel(self) -> int:
         """How many background calls make sense at once (the local model answers one at a time)."""
@@ -115,10 +120,10 @@ class Brain:
 
     def chat(self, system: str, user: str, schema: dict | None = None, priority: int = INTERACTIVE,
              max_tokens: int = 800, num_ctx: int = 4096, timeout: float = 180, model: str = "", task: str = "",
-             provider: str = "") -> tuple[str, dict]:
+             provider: str = "", tier: str = "text") -> tuple[str, dict]:
         """Like Ollama.chat, on the chosen provider (`provider` forces one: the comparison in the AI tab)."""
         cloud = provider == "copilot" if provider else self.is_cloud
-        kw = dict(schema=schema, priority=priority, max_tokens=max_tokens, timeout=timeout, model=model)
+        kw = dict(schema=schema, priority=priority, max_tokens=max_tokens, timeout=timeout, model=model or (self.model_for(tier) if cloud else ""))
         before = self._aborted
         text, stats = self._chat(cloud, system, user, num_ctx, task, kw)
         if priority == INTERACTIVE and self._aborted != before:

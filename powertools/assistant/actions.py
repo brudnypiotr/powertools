@@ -11,16 +11,17 @@ from . import skills
 from .filing import Filing
 from .kit import MISSED, Kit, Part
 from .state import cat, conversation
+from .tasks import record
 from .text import one_line
 
-EDITABLE = {"action": 200, "due": 60, "person": 80}
-UNDO_FIELDS = ("status", "until", "done_at", "done_by", "user_category", "reviewed", "deleted", "edited", *EDITABLE)
+EDITABLE = {"name": 200, "action": 200, "due": 60, "person": 80}
+UNDO_FIELDS = ("status", "until", "done_at", "done_by", "user_category", "reviewed", "deleted", "edited", "star", "prio_off", "same_no", "history", *EDITABLE)
 
 
 class Actions(Part):
     """act() runs the method _<action>; the ones in UNDOABLE can be taken back once."""
 
-    UNDOABLE = ("done", "not_mine", "mute", "snooze", "category", "edit", "delete")
+    UNDOABLE = ("done", "not_mine", "mute", "snooze", "category", "edit", "delete", "star", "prio_off", "not_same")
     OTHERS = ("undo", "reopen", "right", "matter", "new_matter", "no_matter")
 
     def __init__(self, kit: Kit, filing: Filing):
@@ -35,6 +36,8 @@ class Actions(Part):
             i, d = self.state.item(key), self.state.data
             before = {"key": key, "item": {k: i[k] for k in UNDO_FIELDS if k in i}, "muted": list(d["muted"]), "corrections": list(d["corrections"])}
             getattr(self, f"_{action}")(i, value)
+            if action not in ("undo", "right"):
+                record(i, "you", action.replace("_", " ") + (f": {value}" if value and action not in ("edit",) else ""))
             if action in self.UNDOABLE:
                 self._last = before
             self.state.save()
@@ -44,6 +47,24 @@ class Actions(Part):
     # ------------------------------------------------------------------ can be taken back
     def _done(self, i: dict, _value: str) -> None:
         i.update(status="done", done_at=clock.now())
+        i.pop("star", None)
+
+    def _star(self, i: dict, _value: str) -> None:
+        """My star: on top of Today until I take it off or the task is done."""
+        if i.get("star"):
+            i.pop("star")
+        else:
+            i.update(star=True, prio_off=True)
+
+    def _prio_off(self, i: dict, _value: str) -> None:
+        """The model thought it important; it is not. A correction the next prompts see."""
+        i["prio_off"] = True
+        row = {"at": clock.now(), "title": i["title"], "people": i["people"], "was": "important", "now": "not important today"}
+        self.state.data["corrections"] = [*self.state.data["corrections"], row][-200:]
+
+    def _not_same(self, i: dict, other: str) -> None:
+        """Not the same as that task: never asked about this pair again."""
+        i["same_no"] = list(dict.fromkeys([*(i.get("same_no") or []), other]))
 
     def _not_mine(self, i: dict, _value: str) -> None:
         self._learn(i, "ignore")
@@ -73,7 +94,7 @@ class Actions(Part):
         """The user's own words for what to do, until when and for whom; kept until the conversation goes on."""
         new = json.loads(value)
         new = {k: str(new.get(k, i.get(k, ""))).strip()[:limit] for k, limit in EDITABLE.items()}
-        if not new["action"]:
+        if not (new["action"] or new["name"]):
             raise ValueError("say what there is to do")
         i.update(new, edited=True)
 

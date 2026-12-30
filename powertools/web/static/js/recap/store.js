@@ -19,9 +19,10 @@ async function loadRecap() {
   clearTimeout(recapTimer);
   try { R = await api("GET", "/api/assistant"); }
   finally {       // also after an error (a file that is locked for a moment): it is asked again
-    recapTimer = setTimeout(() => { if (["recap", "matters", "meetings"].some(on)) loadRecap().catch(() => {}); }, running() || (R && R.checking) ? 2000 : R ? 60000 : 5000);
+    recapTimer = setTimeout(() => { if (["recap", "matters", "meetings", "tasks"].some(on)) loadRecap().catch(() => {}); }, running() || (R && R.checking) ? 2000 : R ? 60000 : 5000);
   }
   const today = meetingsToday().length, mine = openOfMine().length;
+  setText("#nav-tasks", R.tasks.length ? String(R.tasks.length) : "");
   setText("#nav-today", mine ? String(mine) : "");
   setText("#nav-meetings", today ? String(today) : "");
   for (const [tab, fn] of panes) if (on(tab)) fn();
@@ -29,9 +30,12 @@ async function loadRecap() {
 }
 const openOfMine = () => [...R.decisions, ...R.mine];
 const meetingsToday = () => R.events.filter((e) => isToday(e.start));
-const select = (id) => { V.sel = id; V.mode = id ? "item" : "brief"; V.wrong = false; V.editing = false; };
+const select = (id) => {
+  V.sel = id; V.mode = id === "report" ? "report" : id ? "item" : "brief"; V.wrong = false; V.editing = false; V.merging = false;
+  dispatchEvent(new Event("selected"));     // the chat says what it is about
+};
 const backToItem = () => { V.mode = V.sel ? "item" : "brief"; };
 
-onTab(["recap", "matters", "meetings"], loadRecap);
+onTab(["recap", "matters", "meetings", "tasks"], loadRecap);
 
 export { R, V, backToItem, loadRecap, meetingsToday, onLoaded, onRecap, openOfMine, opened, running, select };

@@ -16,7 +16,8 @@
   <div class="brand"><img id="brand-logo" alt="" class="hidden"><div class="brand-name"><img src="/dot-192.png" alt="" class="logo"><span id="brand-name">powertools</span></div></div>
   <nav>
     <button data-tab="recap" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11"/><circle cx="5" cy="18" r="1.2"/></svg><span>Today</span><i id="nav-today"></i></button>
-    <button data-tab="matters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg><span>Matters</span></button>
+    <button data-tab="tasks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg><span>Tasks</span><i id="nav-tasks"></i></button>
+    <button data-tab="matters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg><span>Projects</span></button>
     <button data-tab="meetings"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Meetings</span><i id="nav-meetings"></i></button>
     <button data-tab="dictation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Dictation</span></button>
     <button id="more" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>All tools</span></button>
@@ -92,10 +93,24 @@
     </div>
   </section>
 
+  <section id="tasks" class="tab">
+    <div class="row"><h1>Tasks</h1><span class="grow"></span><span class="muted small" id="tasks-count"></span></div>
+    <form class="newtask" id="task-new"><input name="name" aria-label="New task" placeholder="New task: what there is to do">
+      <select name="kind" aria-label="Kind"><option value="todo">To do</option><option value="reply">To answer</option><option value="waiting">I wait for it</option></select>
+      <input name="due" aria-label="Until when" placeholder="Until when"><input name="person" aria-label="Who" placeholder="Who"><button class="primary">Add</button></form>
+    <div class="tasks-head"><input type="search" id="tasks-q" aria-label="Search the tasks" placeholder="Search">
+      <select id="tasks-kind" aria-label="Kind"><option value="">Every kind</option><option value="todo">To do</option><option value="reply">To answer</option><option value="waiting">I wait for it</option></select>
+      <select id="tasks-project" aria-label="Project"><option value="">Every project</option></select>
+      <select id="tasks-group" aria-label="Group by"><option value="matter_title">By project</option><option value="person">By person</option><option value="category">By kind</option><option value="">No groups</option></select>
+      <label class="check"><input type="checkbox" id="tasks-top"> Only ★ and ◆</label></div>
+    <div id="tasks-rows"></div>
+    <div class="bulk hidden" id="tasks-bulk"></div>
+  </section>
+
   <section id="matters" class="tab panes">
-    <div class="pane-list"><div class="pane-head"><div class="pane-title"><h1>Matters</h1></div>
+    <div class="pane-list"><div class="pane-head"><div class="pane-title"><h1>Projects</h1></div>
         <div class="segments" id="matters-tabs" role="group" aria-label="Show"></div>
-        <form id="matters-new" class="newline"><input name="name" aria-label="New" placeholder="New matter"><button>Add</button></form></div>
+        <form id="matters-new" class="newline"><input name="name" aria-label="New" placeholder="New project"><button>Add</button></form></div>
       <div class="pane-scroll" id="matters-rows"></div></div>
     <div class="pane-main"><div class="pane-body" id="matters-body"></div><div class="pane-bar hidden" id="matters-bar"></div></div>
   </section>
@@ -290,6 +305,8 @@
       <label>Ask about a matter without news after (days) <input name="matter_quiet_days" type="number" min="1" max="365"></label>
       <h3>GitHub Copilot</h3>
       <label>Daily limit (AI credits, 0 = none) <input name="copilot_daily_credits" type="number" min="0" max="5000"></label>
+      <label>Model for the background (cheap: project names and state, parts of a long meeting) <input name="copilot_model_background" placeholder="empty = the main model, e.g. mai-code-2-flash"></label>
+      <label>Model for decisions (what is open, closed, merged, important) <input name="copilot_model_decisions" placeholder="empty = the main model"></label>
       <label>Thinking <select name="copilot_effort"><option value="low">low (fast, cheap)</option><option value="medium">medium</option><option value="high">high</option><option value="">the model's default</option></select></label>
       <h3>Model on this laptop (Ollama)</h3>
       <label>Model <select name="llm_model"></select>

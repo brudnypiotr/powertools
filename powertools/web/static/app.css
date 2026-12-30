@@ -297,3 +297,21 @@ button.tag { border: 1px dashed var(--accent); }
 .look { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: end; } .look input[type=color] { width: 70px; height: 34px; padding: 3px; display: block; }
 .look-row { flex-wrap: wrap; margin-top: 4px; } .form label.filebtn { margin: 0; padding: 5px 12px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; font-weight: 400; white-space: nowrap; } .filebtn:hover { background: var(--hover); }
 .pane-body ul.sessions { padding: 0; } .side nav button { flex: none; }
+
+/* v2: the chat docked on the right, a quarter of the window */
+body.docked { grid-template-columns: 200px minmax(0, 1fr) clamp(300px, 25vw, 520px); } body.docked.chatbig { grid-template-columns: 200px minmax(0, 1fr) clamp(300px, 50vw, 900px); }
+.chat.dock { position: relative; right: auto; bottom: auto; width: auto; height: 100vh; border-radius: 0; border: 0; border-left: 1px solid var(--line); box-shadow: none; z-index: 2; } .chat.dock #chat-grip { display: none; } .chat.dock header { padding-left: 14px; }
+body.docked .pane-bar { padding-right: 20px; } body.docked .main { padding-bottom: 40px; } body.docked .main.full { padding-bottom: 0; }
+@media (max-width: 720px) { body.docked { grid-template-columns: 52px minmax(0, 1fr); } }
+/* v2: top of today, the report, tasks */
+.prow .star { color: var(--busy); margin-right: 6px; } .prow .prio { color: var(--accent-text); margin-right: 6px; } .ptag.why { background: var(--accent-soft); color: var(--accent-text); }
+.report { display: flex; flex-wrap: wrap; gap: 6px; } .report button { font-size: 12.5px; } .report b { font-weight: 650; }
+.unsure { border: 1px dashed var(--accent); border-radius: 12px; padding: 10px 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; } .unsure .row0 { display: flex; gap: 8px; flex-wrap: wrap; }
+.history { list-style: none; padding: 0; margin: 0; font-size: 12.5px; } .history li { display: flex; gap: 10px; padding: 2px 0; } .history time { color: var(--muted); width: 86px; flex: none; font-variant-numeric: tabular-nums; } .history .by { color: var(--muted); width: 54px; flex: none; }
+#tasks .tasks-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; } #tasks .tasks-head input[type=search] { flex: 1; min-width: 180px; }
+#tasks .trow { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--panel); } #tasks .trow:hover { background: var(--hover); } #tasks .trow input { width: auto; flex: none; }
+#tasks .trow .ttext { flex: 1; min-width: 0; cursor: pointer; } #tasks .trow .ttext b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #tasks .trow .ttext span { color: var(--muted); font-size: 12px; }
+#tasks h2 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); } #tasks .bulk { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); margin-top: 12px; }
+#tasks .newtask { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; } #tasks .newtask input[name=name] { flex: 2; min-width: 220px; } #tasks .newtask input, #tasks .newtask select { flex: 1; min-width: 110px; }
+.keys { font-size: 11.5px; color: var(--muted); margin: 6px 14px; } .keys kbd { font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--panel); }
+body.docked .pane-bar { flex-wrap: wrap; row-gap: 8px; } body.docked .pane-bar .fixline.grow { flex-basis: 100%; }

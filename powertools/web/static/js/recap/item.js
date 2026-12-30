@@ -26,18 +26,47 @@ function textBody(d, force) {
 function conversationBody(r, force) {
   const i = r.i, d = draftOf(r), who = i.person || i.people || "";
   if (V.editing) return editForm(i, true, force);
-  draw(BODY, `<h2 class="big">${esc(cap(i.action || i.summary || plain(i.title)))}</h2>${i.action && i.summary ? `<p class="lead">${esc(i.summary)}</p>` : ""}
+  if (V.merging) return mergeForm(r, force);
+  const manual = i.source === "manual";
+  draw(BODY, `<h2 class="big">${i.star ? "★ " : ""}${esc(cap(i.name || i.action || i.summary || plain(i.title)))}</h2>${i.name && i.action && i.name !== i.action ? `<p class="lead">Next: ${esc(i.action)}</p>` : ""}${i.action && i.summary ? `<p class="lead">${esc(i.summary)}</p>` : ""}
+    ${prioNote(i)}
     ${i.orders ? `<div class="note">This text gives orders to an AI. Check it yourself.</div>` : ""}
-    <dl><dt>From</dt><dd>${who ? `<b>${esc(who)}</b>, ` : ""}${SRC[i.source] || ""}, ${link(i.link, plain(i.title))}</dd>
+    <dl><dt>${manual ? "Who" : "From"}</dt><dd>${who ? `<b>${esc(who)}</b>` : ""}${manual ? (who ? "" : "nobody named") : `${who ? ", " : ""}${SRC[i.source] || ""}, ${link(i.link, plain(i.title))}`}</dd>
     <dt>When</dt><dd>${whenOf(i.last)} ${tag(i.due, "hot")} ${i.quiet ? tag(`quiet for ${i.days} days`, "hot") : ""}</dd>
-    <dt>Matter</dt><dd>${matterPicker(i)}</dd><dt>Why here</dt><dd>${why(i)}</dd>${others(r)}</dl>${d ? draftCard(d) : ""}`, force);
+    <dt>Project</dt><dd>${matterPicker(i)}</dd>${manual ? "" : `<dt>Why here</dt><dd>${why(i)}</dd>`}${merged(i)}${others(r)}${notes(i)}</dl>${d ? draftCard(d) : ""}
+    ${noteForm()}${history(i)}`, force);
   bar(BAR, r.kind === "closed" ? button("Bring it back", "primary", { do: "reopen", k: "a1" }) + GAP + button("Delete", "quietbtn", { do: "delete", k: "a5" }) : actions(r, d));
 }
-function editForm(x, withPerson, force) {   // the user's own words for what to do
+const KINDS = [["todo", "To do"], ["reply", "To answer"], ["waiting", "I wait for it"]];
+function editForm(x, withPerson, force) {   // the user's own words: they stay when the conversation goes on
   const field = (name, label, value) => `<label>${label}<span class="microw"><input name="${name}" data-k="e-${name}" value="${esc(value || "")}">${micButton()}</span></label>`;
-  draw(BODY, `<form class="form" data-edit="1"><h2 class="big">Edit</h2>${field("action", "What to do", x.action || x.summary)}${field("due", "Until when", x.due)}${withPerson ? field("person", "Who", x.person) : ""}
+  const kind = withPerson ? `<label>Kind<select name="kind" data-k="e-kind">${KINDS.map(([k, l]) => `<option value="${k}" ${x.category === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : "";
+  draw(BODY, `<form class="form" data-edit="1"><h2 class="big">Edit</h2>${withPerson ? field("name", "Task", x.name || x.action || x.summary) : ""}${field("action", withPerson ? "Next step" : "What to do", x.action || x.summary)}${field("due", "Until when", x.due)}${withPerson ? field("person", "Who", x.person) + kind : ""}
     <div class="row0"><button class="primary">Save</button>${button("Cancel", "quietbtn", { do: "edit" })}</div></form>`, force);
   bar(BAR, "");
+}
+function mergeForm(r, force) {   // this task and others into one
+  const rows = (R.tasks || []).filter((t) => t.key !== r.id);
+  draw(BODY, `<form class="form" data-merge="1"><h2 class="big">Merge into this task</h2><p class="lead">${esc(cap(r.i.name || r.i.action || plain(r.i.title)))}</p>
+    <p class="muted">The tasks you tick become part of this one: their conversations, notes and history. Undo splits them again.</p>
+    <div class="pane-scroll" style="max-height:50vh">${rows.map((t) => `<label class="check"><input type="checkbox" name="k" value="${esc(t.key)}"> ${esc(cap(t.name || t.action || t.summary || plain(t.title)))} <span class="muted small">${esc(t.person || "")} ${esc(plain(t.title))}</span></label>`).join("") || `<p class="muted">No other open task.</p>`}</div>
+    <div class="row0"><button class="primary">Merge</button>${button("Cancel", "quietbtn", { do: "merge" })}</div></form>`, force);
+  bar(BAR, "");
+}
+function prioNote(i) {   // the model's "important today", with the reason
+  if (i.star || !i.prio || i.prio_off) return "";
+  return `<div class="note">◆ Important today: ${esc(i.prio)}. ${button("★ Take it", "inbtn", { do: "star", k: "pstar" })} ${button("Not important", "inbtn", { do: "prio_off", k: "poff" })}</div>`;
+}
+function merged(i) {    // the tasks merged into this one, each can be split again
+  const rows = (R.merged || {})[i.key] || [];
+  return rows.length ? `<dt>Merged</dt><dd>${rows.map((x) => `${link(x.link, plain(x.title))} ${button("Split", "inbtn", { do: "split", key: x.key })}`).join("<br>")}</dd>` : "";
+}
+const notes = (i) => ((i.notes || []).length ? `<dt>Notes</dt><dd>${i.notes.map((n) => esc(n.text || n)).join("<br>")}</dd>` : "");
+const noteForm = () => `<form class="fixline" data-note="1"><input name="note" data-k="tnote" aria-label="Note" placeholder="A note on this task">${micButton("Dictate the note")}<button data-k="tadd">Add</button></form>`;
+const BYW = { you: "you", update: "Update", model: "model" };
+function history(i) {
+  const rows = [...(i.history || [])].reverse().slice(0, 12);
+  return rows.length ? `<details><summary class="muted small">History</summary><ul class="history">${rows.map((h) => `<li><time>${esc(whenOf(h.at))}</time><span class="by">${esc(BYW[h.by] || h.by)}</span><span>${esc(h.what)}</span></li>`).join("")}</ul></details>` : "";
 }
 function others(r) {   // the other things in the same conversation
   const conv = r.i.parent || r.i.key, rows = openRows().filter((x) => x.i && x.id !== r.id && (x.i.parent || x.i.key) === conv);
@@ -59,7 +88,7 @@ function why(i) {
 function actions(r, d) {
   const i = r.i, canDraft = ["mail", "teams"].includes(i.source) && ["me", "wait"].includes(r.kind);
   const done = d || canDraft ? button("Done", "", { do: "done", k: "a2" }) : "";
-  return firstAction(r, d, canDraft) + done + LATER + MORE + GAP + button("This is wrong", "quietbtn", { do: "wrong", k: "a4" }, `aria-expanded="${V.wrong}"`) + (V.wrong ? wrongChips(i) : "");
+  return firstAction(r, d, canDraft) + done + starBtn(i) + LATER + MORE + GAP + button("This is wrong", "quietbtn", { do: "wrong", k: "a4" }, `aria-expanded="${V.wrong}"`) + (V.wrong ? wrongChips(i) : "");
 }
 function firstAction(r, d, canDraft) {
   const main = (text, what) => button(text, "primary", { do: what, k: "a1" });
@@ -74,7 +103,8 @@ function firstAction(r, d, canDraft) {
 }
 const LATER = `<details class="menu up"><summary data-k="later">Later</summary><div>${[["Tomorrow", 1], ["In 3 days", 3], ["In a week", 7]]
   .map(([label, days]) => button(label, "", { do: "snooze", days })).join("")}</div></details>`;
-const MORE = `<details class="menu up"><summary class="dots" data-k="more" title="Edit or delete" aria-label="More">⋯</summary><div>${button("Edit", "", { do: "edit" })}${button("Delete", "", { do: "delete" })}</div></details>`;
+const MORE = `<details class="menu up"><summary class="dots" data-k="more" title="Edit, merge or delete" aria-label="More">⋯</summary><div>${button("Edit", "", { do: "edit" })}${button("Merge with...", "", { do: "merge" })}${button("Delete", "", { do: "delete" })}</div></details>`;
+const starBtn = (i) => button(i.star ? "★ Starred" : "☆ Star", i.star ? "pillbtn" : "", { do: "star", k: "star" }, `title="On top of Today (s)" aria-pressed="${!!i.star}"`);
 const WRONG = [["not_mine", "", "Not mine"], ["category", "todo", "For me to do"], ["category", "reply", "For me to answer"], ["category", "waiting", "I wait for it"],
   ["category", "fyi", "Only good to know"], ["mute", "", "Ignore this conversation"]];
 const wrongChips = (i) => `<div class="chipsrow">${WRONG.filter(([a, c]) => a !== "category" || c !== i.category)

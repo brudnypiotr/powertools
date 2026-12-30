@@ -27,6 +27,8 @@ import "./recap/clicks.js";
 import "./recap/matters.js";
 import "./recap/meetings.js";
 import "./recap/setup.js";
+import "./recap/report.js";
+import "./recap/tasks.js";
 import "./chat.js";
 import { $ } from "./core.js";
 import { loadRecap } from "./recap/store.js";

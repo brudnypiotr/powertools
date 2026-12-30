@@ -132,6 +132,55 @@ def feedback(h):
     h.send(200, {"saved": True})
 
 
+# ------------------------------------------------------------------ tasks
+@route("POST", "/api/tasks")
+def task_new(h):
+    name, kind, due, person, matter = text(h, "name", "kind", "due", "person", "matter")
+    h.send(200, h.app.assistant.tasks.create(name, kind or "todo", due, person, matter))
+
+
+@route("POST", "/api/tasks/merge")
+def task_merge(h):
+    b = h.json_body()
+    h.send(200, h.app.assistant.tasks.merge([str(k) for k in b.get("keys") or []], str(b.get("into", ""))))
+
+
+@route("POST", "/api/tasks/split")
+def task_split(h):
+    h.app.assistant.tasks.split(*text(h, "into", "key"))
+    h.send(200, h.app.assistant.view())
+
+
+@route("POST", "/api/tasks/note")
+def task_note(h):
+    h.app.assistant.tasks.note(*text(h, "key", "text"))
+    h.send(200, h.app.assistant.view())
+
+
+@route("POST", "/api/tasks/bulk")
+def task_bulk(h):
+    """One action on several tasks; returns their keys for the Undo of each."""
+    b = h.json_body()
+    keys, action, value = [str(k) for k in b.get("keys") or []], str(b.get("action", "")), str(b.get("value", ""))
+    if action not in ("done", "snooze", "matter", "star", "delete"):
+        raise ValueError("that cannot be done to several tasks at once")
+    for k in keys:
+        h.app.assistant.actions.act(k, action, value)
+    h.send(200, {"keys": keys})
+
+
+@route("POST", "/api/projects/merge")
+def project_merge(h):
+    src, dst = text(h, "from", "into")
+    h.send(200, h.app.assistant.tasks.merge_projects(src, dst))
+
+
+@route("POST", "/api/assistant/undo-update")
+def undo_update(h):
+    h.app.assistant.updates.undo()
+    h.send(200, h.app.assistant.view())
+
+
 # ------------------------------------------------------------------ matters and memory files
 @route("POST", "/api/matters")
 def matter_new(h):

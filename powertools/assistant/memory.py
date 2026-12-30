@@ -314,6 +314,21 @@ class Memory:
             own = [ln for ln in section(body, name) if YOU in ln]
             self.write(f"matters/{mid}.md", render(meta, with_section(body, name, own + [ln for ln in lines if ln not in own])), why)
 
+    def merge_matters(self, src: str, dst: str) -> dict:
+        """`src` goes into `dst`: its timeline, decisions, notes and keys; its file is deleted (the entry's undo brings it back)."""
+        if src == dst:
+            raise ValueError("pick another project")
+        with self.lock:
+            smeta, sbody = self.matter(src)
+            dmeta, dbody = self.matter(dst)
+            for name in ("Decisions", "Timeline", "Notes"):
+                have = section(dbody, name)
+                dbody = with_section(dbody, name, have + [ln for ln in section(sbody, name) if ln not in have])
+            dmeta["keys"] = list(dict.fromkeys([*(dmeta.get("keys") or []), *(smeta.get("keys") or [])]))
+            dmeta["updated"] = max(str(dmeta.get("updated", "")), str(smeta.get("updated", "")))
+            self.write(f"matters/{dst}.md", render(dmeta, dbody), f"merged with {smeta.get('title', src)}")
+            return self.remove(f"matters/{src}.md")
+
     def forget_key(self, mid: str, key: str) -> None:
         with self.lock:
             meta, body = self.matter(mid)

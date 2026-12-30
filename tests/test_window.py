@@ -130,7 +130,7 @@ def test_a_failed_update_says_why(win):
 def test_ask_answers_and_remembers(win):
     page = win.open()
     win.update()
-    page.click("#chat-open")
+    open_chat(page)
     page.fill("#chat-q", "Who am I waiting for?")
     page.keyboard.press("Enter")
     see(page, "#chat-body", "You wait for Ola")
@@ -383,21 +383,31 @@ def test_three_questions_of_one_chat_are_three_rows_that_know_each_other(win):
 
 
 # ---------------------------------------------------------------- the chat
-def test_the_chat_stays_on_every_tab_grows_and_remembers(win):
+def open_chat(page):
+    """Docked and open by default on a wide window; floating behind the button on a narrow one or after Close."""
+    if page.locator("#chat-open").is_visible():
+        page.click("#chat-open")
+    sync.expect(page.locator("#chat")).to_be_visible()
+
+
+def test_the_chat_is_docked_on_every_tab_grows_and_remembers(win):
     page = win.open()
     win.update()
-    page.click("#chat-open")
+    sync.expect(page.locator("#chat.dock")).to_be_visible()                   # a quarter of the window, on the right
+    box = page.locator("#chat").bounding_box()
+    assert box["x"] + box["width"] >= 1170 and 280 <= box["width"] <= 1180 / 3 and box["height"] > 700
     page.fill("#chat-q", "Who am I waiting for?")
     page.click("#chat-send")
     see(page, "#chat-body", "You wait for Ola")
-    for tab in ("matters", "meetings", "dictation"):
+    for tab in ("matters", "meetings", "dictation", "tasks"):
         page.click(f"[data-tab={tab}]")
         sync.expect(page.locator("#chat")).to_be_visible()
-    small = page.locator("#chat").bounding_box()
     page.click("#chat-big")
-    assert page.locator("#chat").bounding_box()["height"] > small["height"] + 50
+    assert page.locator("#chat").bounding_box()["width"] > box["width"] + 100
     page.reload()
-    sync.expect(page.locator("#chat.big")).to_be_visible()                     # open and large, as left
+    sync.expect(page.locator("#chat")).to_be_visible()
+    assert page.locator("#chat").bounding_box()["width"] > box["width"] + 100       # open and large, as left
+    page.click("#chat-big")
     see(page, "#chat-body", "You wait for Ola")
     page.locator(".turn").first.hover()
     page.click(".turn [data-c=again]")
@@ -405,15 +415,20 @@ def test_the_chat_stays_on_every_tab_grows_and_remembers(win):
     page.click(".turn [data-c=del]")
     sync.expect(page.locator(".turn")).to_have_count(0)
     page.locator("#chat-q").press("Escape")
+    sync.expect(page.locator("#chat")).to_be_visible()                       # docked: Escape does not close it
+    page.click("#chat-close")
     sync.expect(page.locator("#chat")).to_be_hidden()
     sync.expect(page.locator("#chat-open")).to_be_visible()
+    page.set_viewport_size({"width": 900, "height": 740})
+    open_chat(page)
+    sync.expect(page.locator("#chat.dock")).to_have_count(0)                  # narrow: it floats
 
 
 def test_a_question_is_about_the_open_item_unless_i_say_not(win):
     page = win.open()
     win.update()
     win.row("Confirm the migration window")
-    page.click("#chat-open")
+    open_chat(page)
     see(page, "#chat-about", "Confirm the migration window")
     page.fill("#chat-q", "What do they want?")
     page.keyboard.press("Enter")
@@ -427,7 +442,7 @@ def test_an_answer_can_be_stopped(win):
     win.update()
     ask = win.app.assistant.asking.ask
     win.app.assistant.asking.ask = lambda *a: (time.sleep(1.2), ask(*a))[1]
-    page.click("#chat-open")
+    open_chat(page)
     page.fill("#chat-q", "Anything?")
     page.keyboard.press("Enter")
     sync.expect(page.locator("#chat-send")).to_have_text("Stop")
@@ -437,7 +452,7 @@ def test_an_answer_can_be_stopped(win):
 
 def test_the_question_can_be_dictated(win):
     page = win.open()
-    page.click("#chat-open")
+    open_chat(page)
     page.fill("#chat-q", "Please note:")
     mic = page.locator("#chat-form [data-mic]")
     mic.click()
@@ -452,6 +467,9 @@ def test_the_chat_does_not_cover_the_buttons_of_an_item(win):
     page = win.open()
     win.update()
     win.row("Confirm the migration window")
+    wrong, chat = page.locator("#today-bar [data-do=wrong]").bounding_box(), page.locator("#chat").bounding_box()
+    assert wrong["x"] + wrong["width"] <= chat["x"]                         # docked beside the page, never over it
+    page.click("#chat-close")
     wrong, fab = page.locator("#today-bar [data-do=wrong]").bounding_box(), page.locator("#chat-open").bounding_box()
     assert wrong["x"] + wrong["width"] <= fab["x"]
 
@@ -510,7 +528,7 @@ def test_lines_of_a_matter_are_edited_and_deleted_and_the_matter_too(win):
     see(page, "#matters-rows", "Beta launch")
     page.click("#matters-bar [data-k=more]")
     page.click("#matters-bar [data-del]")
-    see(page, "#matters-rows", "No matters yet")
+    see(page, "#matters-rows", "No projects yet")
     page.locator(".toast button").last.click()
     see(page, "#matters-rows", "Beta launch")
 
@@ -594,3 +612,56 @@ def test_a_working_button_is_stop(win):
     page.click("[data-m=make]")
     see(page, "#meet-body", "Get a date")
     assert stopped
+
+
+# ---------------------------------------------------------------- tasks
+def test_tasks_are_made_by_hand_picked_and_closed_together(win):
+    page = win.open()
+    win.update()
+    page.click("[data-tab=tasks]")
+    page.fill("#task-new [name=name]", "Book the offsite room")
+    page.fill("#task-new [name=due]", "Friday")
+    page.click("#task-new button")
+    see(page, "#tasks-rows", "Book the offsite room")
+    n = page.locator("#tasks-rows .trow").count()
+    boxes = page.locator("#tasks-rows [data-pick]")
+    boxes.nth(0).check()
+    boxes.nth(1).check()
+    see(page, "#tasks-bulk", "2 picked")
+    page.click("#tasks-bulk [data-bulk=done]")
+    sync.expect(page.locator("#tasks-rows .trow")).to_have_count(n - 2)
+    page.fill("#tasks-q", "offsite")
+    sync.expect(page.locator("#tasks-rows .trow")).to_have_count(1)
+    page.click("#tasks-rows [data-open]")
+    see(page, "#today-body h2", "Book the offsite room")
+
+
+def test_a_star_puts_a_task_on_top_and_keys_work_on_the_list(win):
+    page = win.open()
+    win.update()
+    win.row("Confirm the migration window")
+    page.click("#today-bar [data-do=star]")
+    see(page, "#today-rows", "★ Confirm the migration window")
+    assert page.locator("#today-rows h2").first.inner_text() == "Top today"
+    row = page.locator("#today-rows .prow", has_text="Answer Jan").first
+    row.focus()
+    page.keyboard.press("x")
+    sync.expect(page.locator("#today-rows .prow", has_text="Answer Jan")).to_have_count(0)
+    page.locator(".toast button").last.click()
+    see(page, "#today-rows", "Answer Jan")
+
+
+def test_tasks_are_merged_and_split_and_the_report_lists_the_update(win):
+    page = win.open()
+    win.update()
+    win.row("Since the last Update")
+    see(page, "#today-body", "New")
+    win.row("Confirm the migration window")
+    page.click("#today-bar [data-k=more]")
+    page.click("#today-bar [data-do=merge]")
+    page.locator("[data-merge] label", has_text="Answer Jan").locator("input").check()
+    page.click("[data-merge] .primary")
+    see(page, "#today-body", "Merged")
+    sync.expect(page.locator("#today-rows .prow", has_text="Answer Jan")).to_have_count(0)
+    page.click("#today-body [data-do=split]")
+    see(page, "#today-rows", "Answer Jan")

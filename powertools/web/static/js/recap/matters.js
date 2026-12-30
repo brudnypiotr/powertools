@@ -24,8 +24,8 @@ const personRow = (p) => ({ id: p.name, title: p.name, sub: p.title || `${p.mine
 const fileRow = (f) => ({ id: f, title: f.split("/").pop().replace(/\.md$/, ""), sub: f });
 // each tab: its rows, what to say when there are none, and the right side for the chosen one
 const TABS = {
-  on: { rows: () => matters(true).map(matterRow), none: ["No matters yet.", "Add one, or accept the ones Today suggests."], body: (id) => matterBody(id), add: "New matter: a project, a case, a problem" },
-  off: { rows: () => matters(false).map(matterRow), none: ["No matters yet.", ""], body: (id) => matterBody(id) },
+  on: { rows: () => matters(true).map(matterRow), none: ["No projects yet.", "Add one, or accept the ones Today suggests."], body: (id) => matterBody(id), add: "New project: a project, a case, a problem" },
+  off: { rows: () => matters(false).map(matterRow), none: ["No projects yet.", ""], body: (id) => matterBody(id) },
   people: { rows: () => R.people.map(personRow), none: ["Nobody yet.", "Your direct reports come with an Update."], body: (id) => personBody(id), add: "Add a person, as in Outlook" },
   files: { rows: async () => (await api("GET", "/api/memory")).files.filter((x) => !x.startsWith("drafts/")).map(fileRow), none: ["No files yet.", ""], body: (id) => matterFile(id) },
 };
@@ -66,7 +66,11 @@ async function matterBody(id) {
     <h3>Decided</h3>${editableList(file, p.Decisions || [])}${(p.Notes || []).length ? `<h3>Notes</h3>${editableList(file, p.Notes)}` : ""}
     <h3>What happened</h3>${editableList(file, tl, happened)}`);
   const status = LIVE.includes(m.status) ? button("Park", "", { st: "parked", k: "park" }) : button("Make it active", "", { st: "active", k: "act" });
-  bar("#matters-bar", noteForm({ note: file }, "Add a note, or say what is different") + status + `<details class="menu up"><summary class="dots" data-k="more" title="More" aria-label="More">⋯</summary><div>${LIVE.includes(m.status) ? button("Close", "", { st: "closed" }) : ""}${button("Rename", "", { rename: id })}${button("Open the file", "", { file })}${button("Delete", "", { del: file })}</div></details>`);
+  if (V.mergingProject === id) {
+    const others = R.matters.filter((x) => x.id !== id && x.status !== "closed");
+    return bar("#matters-bar", `<form class="fixline grow" data-mergeproject="${esc(id)}"><select name="into" aria-label="Into">${others.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join("")}</select><button class="primary">Merge ${esc(m.title)} into it</button></form>${button("Cancel", "quietbtn", { mergeinto: "" })}`);
+  }
+  bar("#matters-bar", noteForm({ note: file }, "Add a note, or say what is different") + status + `<details class="menu up"><summary class="dots" data-k="more" title="More" aria-label="More">⋯</summary><div>${LIVE.includes(m.status) ? button("Close", "", { st: "closed" }) : ""}${button("Rename", "", { rename: id })}${button("Merge into another...", "", { mergeinto: id })}${button("Open the file", "", { file })}${button("Delete", "", { del: file })}</div></details>`);
 }
 async function personBody(name) {
   const p = await api("GET", "/api/people/card?name=" + encodeURIComponent(name));
@@ -132,6 +136,7 @@ $("#matters-bar").addEventListener("click", async (e) => {
       return loadRecap();
     }
     if (d.del) return await remove(d.del);
+    if (d.mergeinto !== undefined) { V.mergingProject = d.mergeinto; return renderMatters(); }
     if (d.rename) { V.renaming = d.rename; await renderMatters(); $("[data-rename] input").select(); return; }
     if (d.file) { V.mTab = "files"; V.mFile = d.file; return renderMatters(); }
     if (d.one) return busyBtn(b, async () => { V.card = await api("POST", "/api/assistant/prep", { person: d.one }); V.meetTab = "ahead"; V.meet = V.card.id; showTab("meetings"); });
@@ -147,6 +152,15 @@ $("#matters-bar").addEventListener("click", async (e) => {
 });
 $("#matters-bar").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (e.target.dataset.mergeproject) {
+    const src = e.target.dataset.mergeproject, into = e.target.into.value;
+    try {
+      const entry = await api("POST", "/api/projects/merge", { from: src, into });
+      V.mergingProject = ""; V.mSel = into;
+      await loadRecap();
+      return done("Merged", entry.id);
+    } catch (err) { return say(err.message); }
+  }
   const f = e.target, note = f.note.value.trim();
   if (!note) return f.note.focus();
   try {
