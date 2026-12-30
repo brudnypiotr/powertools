@@ -95,6 +95,9 @@ class Microphone:
     def start(self, name):
         pass
 
+    def since(self, blocks):
+        return []
+
     def stop(self):
         return np.zeros(16000, dtype=np.float32)
 

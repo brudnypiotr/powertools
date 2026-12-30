@@ -56,6 +56,10 @@ class Recorder:
         self._chunks.append(indata.copy())
         self.level = float(np.sqrt(np.mean(np.square(indata))))
 
+    def since(self, blocks: int) -> list[np.ndarray]:
+        """The blocks recorded after the first `blocks` ones, while the recording goes on."""
+        return self._chunks[blocks:]
+
     def stop(self) -> np.ndarray:
         with self._lock:
             if self._stream is not None:

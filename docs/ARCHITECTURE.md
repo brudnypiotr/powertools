@@ -44,6 +44,11 @@ replacement rules → paste with Ctrl+V → restore the clipboard. `initial_prom
 History (text only) in SQLite, with "add a correction" in the window. A post-processor hook exists for a future
 LLM and is off.
 
+**Text as a signal** (`modem.py`). While a dictation records, a `Listener` looks for a sync symbol and a header with a
+CRC. From then on the length is known, so the recording ends by itself; `decode` replaces Whisper and the text is pasted
+as it is. OFDM at 16 kHz, 36 ms symbols, DQPSK on 192 carriers (safe: DBPSK on 96), zlib, interleaved Reed-Solomon
+(64 or 128 parity bytes per block), a sync symbol every 32 symbols against dropped samples and clock drift, SHA-256.
+
 **Meetings.** Watcher sees Teams on the microphone → popup "Record 'Title'?" (title and attendees from the
 calendar if an event with a Teams link is on now; otherwise "Teams call"). Two tracks: mic = **Me**, loopback of
 the selected output device = **Others**. Live: turbo transcribes 30 s chunks into the Meetings tab, with
