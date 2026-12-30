@@ -122,7 +122,7 @@ class Wiki(Part):
         old = files.read_text(path) if path.is_file() else ""
         created = (parse(old)[0].get("created") if old else "") or date.today().isoformat()
         meta = {"type": "live", "status": "active", "title": title, "created": created, "updated": date.today().isoformat(),
-                "tags": ["powertools", "live"], "source": "powertools (generated)", "generated_by": "powertools", "edit": "no: rewritten by powertools after every change"}
+                "tags": ["powertools", "live"], "generated_by": "powertools", "edit": "no: rewritten by powertools after every change"}
         text = "---\n" + "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in meta.items()) + "\n---\n\n" + body.rstrip() + "\n"
         if parse(old)[1].strip() == body.strip():
             return 0                       # the same content: no new file for git and the index
