@@ -23,6 +23,7 @@ log = logging.getLogger("powertools.assistant")
 MAX_THREADS = 600            # what does not fit into one update is said, never left out silently
 MAX_CHATS = 200
 MAX_ISSUES = 100
+MEETING_CHARS = 14000        # of a transcript the model sees (the start and the newest part)
 GONE = (403, 404, 410)       # left, deleted, not allowed: the next update would not get it either
 CONTEXT = timedelta(days=4)  # chats: how far back before the range the model also sees
 AUTOMATED = re.compile(r"no-?reply|do-?not-?reply|notification|mailer-daemon|postmaster|newsletter", re.I)
@@ -92,10 +93,10 @@ def folder_ids(g, ex: Exclusions) -> list[str]:
     return ids + ["sentitems"]
 
 
-def mail_items(g, me: dict, since: datetime, ex: Exclusions, r: Reading) -> Iterator[dict]:
+def mail_items(g, me: dict, since: datetime, ex: Exclusions, r: Reading, most: int = MAX_THREADS) -> Iterator[dict]:
     r.step("reading mail: finding threads")
-    threads = mail.search_threads(g, folder_ids=folder_ids(g, ex), since=since, limit=MAX_THREADS + 1)
-    threads = r.newest(threads, MAX_THREADS, "mail threads")
+    threads = mail.search_threads(g, folder_ids=folder_ids(g, ex), since=since, limit=most + 1)
+    threads = r.newest(threads, most, "mail threads")
     for n, t in enumerate(threads, 1):
         r.step(f"reading mail: thread {n}/{len(threads)}")
         if ex.hit(t["subject"], *t["people"]):
@@ -131,6 +132,7 @@ def mail_item(g, me: dict, cid: str, subject: str, ex: Exclusions) -> dict | Non
         "key": "mail:" + cid, "source": "mail", "title": subject, **_people(everybody, me), "last": _sent(last),
         "link": last.get("webLink", ""), "msg_id": last.get("id", ""), "count": len(msgs), "last_from_me": address(last) in mine,
         "mine_at": max((_sent(m) for m in msgs if address(m) in mine), default=""),
+        "to_me": any((p.get("emailAddress") or {}).get("address", "").lower() in mine for m in msgs for p in m.get("toRecipients") or []),
         "automated": bool(others) and all(AUTOMATED.search(s) for s in others), "keys": issue_keys(subject, text), "text": text,
     }
 
@@ -143,10 +145,10 @@ def _mail_line(m: dict) -> str:
 
 
 # ---------------------------------------------------------------- Teams
-def chat_items(g, me: dict, since: datetime, until: datetime, ex: Exclusions, r: Reading) -> Iterator[dict]:
+def chat_items(g, me: dict, since: datetime, until: datetime, ex: Exclusions, r: Reading, most: int = MAX_CHATS) -> Iterator[dict]:
     r.step("reading Teams: listing chats")
-    chats = [c for c in teams.list_chats(g, me.get("id", "")) if c["last"] and export.parse_time(c["last"]) >= since]
-    chats = r.newest(chats, MAX_CHATS, "chats")
+    chats = [c for c in teams.list_chats(g, me.get("id", ""), max(400, most + 1)) if c["last"] and export.parse_time(c["last"]) >= since]
+    chats = r.newest(chats, most, "chats")
     for n, c in enumerate(chats, 1):
         r.step(f"reading Teams: chat {n}/{len(chats)}")
         if ex.hit(c["title"], *c["members"]):
@@ -181,13 +183,13 @@ JIRA_NAMES = ("accountId", "name", "key", "displayName")
 JIRA_FIELDS = "summary,status,assignee,reporter,updated,comment,duedate,priority"
 
 
-def jira_items(client, since: datetime, ex: Exclusions, r: Reading) -> Iterator[dict]:
+def jira_items(client, since: datetime, ex: Exclusions, r: Reading, most: int = MAX_ISSUES) -> Iterator[dict]:
     """Issues the user is assigned to, watches or reported, changed in the range."""
     r.step("reading Jira")
     days = max(1, (datetime.now().astimezone() - since).days + 1)
     jql = (f"(assignee = currentUser() OR watcher = currentUser() OR reporter = currentUser()) AND updated >= -{days}d "
            "ORDER BY updated DESC")
-    found = r.newest(list(client.search(jql, JIRA_FIELDS, MAX_ISSUES + 1)), MAX_ISSUES, "Jira issues")
+    found = r.newest(list(client.search(jql, JIRA_FIELDS, most + 1)), most, "Jira issues")
     me = jira_me(client) if found else set()
     for i in found:
         item = r.one(i["key"], lambda i=i: jira_item(i, client.base, me, ex))
@@ -235,14 +237,24 @@ def meeting_items(sessions: list, since: datetime, ex: Exclusions) -> Iterator[d
         done, summary = datetime.fromtimestamp(m.get("started", 0)).astimezone(), m.get("summary") or {}
         if m.get("summary_status") != "done" or done < since or ex.hit(m.get("title", ""), *m.get("attendees", [])):
             continue
-        text = (f"Meeting {done:%Y-%m-%d %H:%M}: {m.get('title', '')}\nAttendees: {', '.join(m.get('attendees', [])[:20])}\n\n"
-                f"{summary.get('summary', '')}\n" + "\n".join(f"- {p}" for p in summary.get("key_points", [])))
+        text = (f"Meeting {done:%Y-%m-%d %H:%M}: {m.get('title', '')}\nAttendees: {', '.join(m.get('attendees', [])[:20])}\n"
+                f"(In the transcript \"Me\" is the user, \"Others\" everyone else.)\n\nSummary written by a model:\n{summary.get('summary', '')}\n"
+                + "\n".join(f"- {p}" for p in summary.get("key_points", [])) + _transcript(m))
         yield {
             "key": "meeting:" + s.id, "source": "meeting", "title": m.get("title", "Meeting"), **_people(m.get("attendees", []), {}),
             "last": clock.iso(done), "link": "", "msg_id": "", "count": 1,
             "last_from_me": False, "automated": False, "keys": issue_keys(m.get("title", ""), text), "text": text,
             "file": str(Path(m["md"])) if m.get("md") else "",
         }
+
+
+def _transcript(meta: dict) -> str:
+    """The transcript itself, so a task from a meeting is proven by what was said, not by the summary."""
+    try:
+        body = Path(meta["md"]).read_text(encoding="utf-8").partition("## Transcript")[2].strip() if meta.get("md") else ""
+    except OSError:
+        return ""
+    return "\n\nTranscript:\n" + (body if len(body) <= MEETING_CHARS else body[:2000] + "\n[...]\n" + body[-(MEETING_CHARS - 2000):]) if body else ""
 
 
 # ---------------------------------------------------------------- calendar, people

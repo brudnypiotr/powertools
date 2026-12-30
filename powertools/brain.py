@@ -75,6 +75,7 @@ class Brain:
         self.usage = usage or Usage()
         self.cloud.spent = self.usage.total
         self._aborted = 0            # counts the presses of Stop
+        self.extra = 0.0             # AI credits allowed over the daily limit (the first look back)
 
     @property
     def is_cloud(self) -> bool:
@@ -134,7 +135,7 @@ class Brain:
         if not cloud:
             return self.local.chat(system, user, num_ctx=num_ctx, **kw)
         limit = self.settings["copilot_daily_credits"]
-        if limit and self.usage.today()["credits"] >= limit:
+        if limit and self.usage.today()["credits"] >= limit + self.extra:
             raise LLMError(f"the daily limit of {limit} AI credits is used up (Settings > AI)")
         text, stats = self.cloud.chat(system, user, **kw)
         self.usage.add(task, stats)

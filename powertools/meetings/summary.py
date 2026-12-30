@@ -26,21 +26,21 @@ SCHEMA = {
     "required": ["summary", "key_points"],
 }
 
-RULES = """The transcript comes from speech recognition: expect misheard words and names. "Me" is the person who
-recorded the meeting; "Others" is everyone else on one track (not split by person). Use only what the transcript
+RULES = """The transcript comes from speech recognition: expect misheard words and names. "Me" is {me}, who
+recorded the meeting; "Others" is everyone else on one track (not split by person). Name {me} instead of "Me". Use only what the transcript
 says, never invent names, numbers or dates. Write in the language of the transcript. Answer with JSON:
 "summary": what the meeting was about and how it went, 3 to 6 sentences;
 "key_points": the most important points: decisions, agreed next steps (who does what, when), open questions,
 problems and important facts; one short sentence each, most important first, at most 10."""
 
 
-def system_prompt(meta: dict, part: str = "") -> str:
+def system_prompt(meta: dict, part: str = "", me: str = "") -> str:
     head = f'You take notes of a work meeting: "{meta.get("title") or "meeting"}".'
     if meta.get("attendees"):
         head += " Invited: " + ", ".join(meta["attendees"][:20]) + "."
     if part:
         head += f" This is {part} of the transcript; another step joins the notes of all parts."
-    return head + "\n" + RULES
+    return head + "\n" + RULES.replace("{me}", me or "the person")
 
 
 def transcript_text(segments: list[dict]) -> str:
@@ -84,7 +84,7 @@ def _ask(llm, system: str, user: str, tier: str = "text") -> dict:
     return {"summary": str(data.get("summary") or "").strip(), "key_points": points}
 
 
-def summarize(llm, meta: dict, segments: list[dict], step=lambda text: None) -> dict:
+def summarize(llm, meta: dict, segments: list[dict], step=lambda text: None, me: str = "") -> dict:
     """{"summary", "key_points", "model", "seconds"}. Raises LLMError."""
     text = transcript_text(segments)
     if not text.strip():
@@ -93,15 +93,15 @@ def summarize(llm, meta: dict, segments: list[dict], step=lambda text: None) -> 
     parts = split(text)
     if len(parts) == 1:
         step("summarizing")
-        result = _ask(llm, system_prompt(meta), text)
+        result = _ask(llm, system_prompt(meta, me=me), text)
     else:
         notes = []
         for i, p in enumerate(parts, 1):
             step(f"summarizing part {i}/{len(parts)}")
-            n = _ask(llm, system_prompt(meta, f"part {i} of {len(parts)}"), p, "background")
+            n = _ask(llm, system_prompt(meta, f"part {i} of {len(parts)}", me), p, "background")
             notes.append(f"Part {i}:\nSummary: {n['summary']}\nPoints:\n" + "\n".join(f"- {x}" for x in n["key_points"]))
         step("joining the parts")
-        result = _ask(llm, system_prompt(meta) + "\nYou get the notes of consecutive parts of the meeting, not the "
+        result = _ask(llm, system_prompt(meta, me=me) + "\nYou get the notes of consecutive parts of the meeting, not the "
                       "transcript: join them into one summary and one list of key points for the whole meeting.",
                       "\n\n".join(notes))
     return {**result, "model": getattr(llm, "model", ""),

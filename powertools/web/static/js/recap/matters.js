@@ -27,11 +27,12 @@ const TABS = {
   on: { rows: () => matters(true).map(matterRow), none: ["No projects yet.", "Add one, or accept the ones Today suggests."], body: (id) => matterBody(id), add: "New project: a project, a case, a problem" },
   off: { rows: () => matters(false).map(matterRow), none: ["No projects yet.", ""], body: (id) => matterBody(id) },
   people: { rows: () => R.people.map(personRow), none: ["Nobody yet.", "Your direct reports come with an Update."], body: (id) => personBody(id), add: "Add a person, as in Outlook" },
+  rules: { rows: () => [{ id: "rules", title: "My rules", sub: `${R.rules.length} rules; the model follows them, "Ignore: ..." needs no model` }], none: ["", ""], body: () => rulesBody(), add: "A new rule, e.g. Ignore: Weekly digest" },
   files: { rows: async () => (await api("GET", "/api/memory")).files.filter((x) => !x.startsWith("drafts/")).map(fileRow), none: ["No files yet.", ""], body: (id) => matterFile(id) },
 };
 async function renderMatters() {
   const tab = TABS[V.mTab], f = $("#matters-new"), asked = V.mTab;
-  segments("#matters-tabs", [["on", "Running", matters(true).length], ["off", "Parked", matters(false).length], ["people", "People", R.people.length], ["files", "Files"]], V.mTab, "seg");
+  segments("#matters-tabs", [["on", "Running", matters(true).length], ["off", "Parked", matters(false).length], ["people", "People", R.people.length], ["rules", "Rules", R.rules.length], ["files", "Files"]], V.mTab, "seg");
   f.classList.toggle("hidden", !tab.add);
   f.name.placeholder = tab.add || "";
   const rows = await tab.rows();
@@ -72,6 +73,11 @@ async function matterBody(id) {
   }
   bar("#matters-bar", noteForm({ note: file }, "Add a note, or say what is different") + status + `<details class="menu up"><summary class="dots" data-k="more" title="More" aria-label="More">⋯</summary><div>${LIVE.includes(m.status) ? button("Close", "", { st: "closed" }) : ""}${button("Rename", "", { rename: id })}${button("Merge into another...", "", { mergeinto: id })}${button("Open the file", "", { file })}${button("Delete", "", { del: file })}</div></details>`);
 }
+function rulesBody() {
+  draw("#matters-body", `<h2 class="big">My rules</h2><p class="lead">Made from your corrections, or written here. Each one can be changed or deleted; the file is rules.md in the memory.</p>
+    ${R.rules.length ? editableList("rules.md", R.rules.map((r) => r + " (you)")) : `<p class="muted">No rules yet. When you correct the same thing twice, Today offers one.</p>`}`);
+  bar("#matters-bar", "");
+}
 async function personBody(name) {
   const p = await api("GET", "/api/people/card?name=" + encodeURIComponent(name));
   if (V.mSel !== name || V.mTab !== "people") return;
@@ -109,7 +115,8 @@ $("#matters-new").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
   try {
-    if (V.mTab === "people") { await api("POST", "/api/people", { name: f.name.value }); V.mSel = f.name.value.trim(); } else V.mSel = (await api("POST", "/api/matters", { title: f.name.value })).id;
+    if (V.mTab === "rules") await api("POST", "/api/rules", { text: f.name.value });
+    else if (V.mTab === "people") { await api("POST", "/api/people", { name: f.name.value }); V.mSel = f.name.value.trim(); } else V.mSel = (await api("POST", "/api/matters", { title: f.name.value })).id;
     f.name.value = "";
     loadRecap();
   } catch (err) { say(err.message); }

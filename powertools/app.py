@@ -173,6 +173,7 @@ class App:
 
         self.assistant = Assistant(self.settings, self.graph, self.llm, self.jira, self.meetings)
         self.graph.on_token = self.assistant.answers.check_quietly
+        self.meetings.me = lambda: self.assistant.state.me if self.assistant.state.data["me"] else ""
         self.focus: dict = {"tab": "", "seq": 0}   # the window switches to this tab when seq changes
         self.last_poll = 0.0                       # when an open window last asked for the state
         self._quit = threading.Event()

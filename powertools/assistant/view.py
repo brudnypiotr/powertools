@@ -72,7 +72,9 @@ class View(Part):
         for i in items:
             if i.get("merged_into"):
                 merged.setdefault(i["merged_into"], []).append({"key": i["key"], "title": i["title"], "link": i.get("link", ""), "source": i["source"]})
-        return {"stars": stars, "proposed": proposed, "tasks": open_now, "report": {**report, "at": r.get("at", "")}, "merged": merged,
+        review = {"tasks": [i for i in open_now if i.get("proposed")], "old": newest(i for i in items if i.get("proposed") and i.get("done_by") == "old"
+                                                                                   and i["status"] == "done")}
+        return {"rule_offer": self.state.data.get("rule_offer", ""), "rules": self.kit.rules(), "stars": stars, "proposed": proposed, "review": review, "scanned": self.state.data.get("scanned", 0), "tasks": open_now, "report": {**report, "at": r.get("at", "")}, "merged": merged,
                 "can_undo_update": self.updates.can_undo()}
 
     def _is_news(self, i: dict) -> bool:

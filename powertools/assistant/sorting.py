@@ -19,7 +19,7 @@ from .drafts import Drafts
 from .kit import Kit, Part
 from .state import OPEN, cat, newer
 from .tasks import record, sources_of
-from .text import alike, cut
+from .text import MAX_CHARS, alike, cut
 
 log = logging.getLogger("powertools.assistant")
 NO_ASK = {"action": "", "due": "", "person": "", "quote": "", "decision": False, "prio": ""}
@@ -84,7 +84,7 @@ class Sorting(Part):
         def one(conv: dict) -> None:
             if job.stop:
                 return                 # stays "pending": sorted next time
-            got, error = self._answer(conv, prompt, broken)
+            got, error = self._answer(conv, {**prompt, "corrections": self.kit.corrections(conv)}, broken)
             with self.state.lock:
                 self._settle(conv, got, error)
             job.done += 1
@@ -102,6 +102,11 @@ class Sorting(Part):
             return {**NOTHING_IN_IT, "summary": "Muted by you.", "by": "you"}, ""
         if conv["automated"]:
             return {**NOTHING_IN_IT, "summary": "Automatic message.", "by": "rule"}, ""
+        rule = self.kit.ignored_by_rule(conv)
+        if rule:
+            return {**NOTHING_IN_IT, "summary": f"Your rule: {rule}", "by": "you"}, ""
+        if conv.get("screened"):
+            return {**NOTHING_IN_IT, "summary": "Only in copy, nothing for you found in it.", "by": "screen"}, ""
         if len(broken) >= 3:
             return dict(NOT_SORTED), broken[-1]
         try:
@@ -118,7 +123,7 @@ class Sorting(Part):
 
     def classify(self, conv: dict, prompt: dict, provider: str = "") -> dict:
         before = {str(n): i for n, i in enumerate(self._open_in(conv), 1)}
-        a = skills.TRIAGE.run(self.kit.llm, cut(conv["text"]) + self._hints(conv, before), priority=skills.BACKGROUND, provider=provider, **prompt)
+        a = skills.TRIAGE.run(self.kit.llm, cut(conv["text"], 16000 if conv["source"] == "meeting" else MAX_CHARS) + self._hints(conv, before), priority=skills.BACKGROUND, provider=provider, **prompt)
         stats = a.pop("_stats", {})
         got = skills.clean_triage(a, conv["text"])
         for ask in got["asks"]:

@@ -40,7 +40,7 @@ def view(h):
 def update(h):
     b = h.json_body()
     # without a token the job is made all the same: it pauses at once and goes on when the token is there
-    h.app.assistant.updates.start(b.get("range"), b.get("sources"), bool(b.get("brief")))
+    h.app.assistant.updates.start(b.get("range"), b.get("sources"), bool(b.get("brief")), bool(b.get("scan")))
     h.send(200, h.app.assistant.view())
 
 
@@ -173,6 +173,32 @@ def task_bulk(h):
 def project_merge(h):
     src, dst = text(h, "from", "into")
     h.send(200, h.app.assistant.tasks.merge_projects(src, dst))
+
+
+@route("GET", "/api/assistant/estimate")
+@guarded
+def estimate(h):
+    if not h.app.graph.tokens.get():
+        raise TokenExpired("no valid token")
+    h.send(200, h.app.assistant.updates.estimate())
+
+
+@route("POST", "/api/assistant/accept-review")
+def accept_review(h):
+    h.app.assistant.updates.accept_review()
+    h.send(200, h.app.assistant.view())
+
+
+@route("POST", "/api/rules")
+def rule_add(h):
+    h.app.assistant.actions.add_rule(*text(h, "text"))
+    h.send(200, h.app.assistant.view())
+
+
+@route("POST", "/api/rules/no")
+def rule_no(h):
+    h.app.assistant.actions.no_rule(*text(h, "text"))
+    h.send(200, h.app.assistant.view())
 
 
 @route("POST", "/api/assistant/undo-update")

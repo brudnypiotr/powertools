@@ -67,6 +67,8 @@ const ON = {
   "token-no": () => { V.pending = null; backToItem(); renderToday(); },
   row: (b) => showItem(b.dataset.id),
   seen: async () => { await api("POST", "/api/assistant/seen", { keys: [] }); await loadRecap(); },
+  "rule-yes": async (b) => { await api("POST", "/api/rules", { text: b.closest("[data-rule]").dataset.rule }); await loadRecap(); toast("Saved: Projects > Rules"); },
+  "rule-no": async (b) => { await api("POST", "/api/rules/no", { text: b.closest("[data-rule]").dataset.rule }); await loadRecap(); },
   check: () => withToken(async () => { await api("POST", "/api/assistant/check"); setTimeout(loadRecap, 600); }),
 };
 const ITEM = {

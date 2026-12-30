@@ -9,7 +9,7 @@ from datetime import date, datetime
 from .. import clock
 from . import skills
 from .filing import Filing
-from .kit import MISSED, Kit, Part
+from .kit import MISSED, RULES, Kit, Part
 from .state import cat, conversation
 from .tasks import record
 from .text import one_line
@@ -150,11 +150,39 @@ class Actions(Part):
         i.pop("maybe", None)
 
     def _learn(self, i: dict, now: str) -> None:
-        """A correction the next prompts show to the model."""
+        """A correction the next prompts show to the model; the second alike one offers a rule."""
         was = cat(i)
         if was != now:
-            row = {"at": clock.now(), "title": i["title"], "people": i["people"], "was": was, "now": now}
+            row = {"at": clock.now(), "title": i["title"], "people": i["people"], "person": i.get("person", ""), "was": was, "now": now}
             self.state.data["corrections"] = [*self.state.data["corrections"], row][-200:]
+            self._offer_rule(i, now)
+
+    def _offer_rule(self, i: dict, now: str) -> None:
+        who = (i.get("person") or (i.get("who") or [""])[0] or "").strip()
+        if not who:
+            return
+        alike = [c for c in self.state.data["corrections"] if c["now"] == now and who.lower() in f'{c.get("person", "")} {c["people"]}'.lower()]
+        text = f"Ignore: {who}" if now == "ignore" else f"Conversations with {who} are usually: {now}"
+        if len(alike) >= 2 and text not in self.kit.rules() and text not in self.state.data.get("rules_no", []):
+            self.state.data["rule_offer"] = text
+
+    def add_rule(self, text: str) -> None:
+        text = one_line(text, 300)
+        if not text:
+            raise ValueError("the rule is empty")
+        with self.state.lock:
+            have = self.kit.memory.read(RULES) or "# My rules\n\nOne per line. \"Ignore: <a person or a word>\" is applied without asking the model.\n\n"
+            if text not in self.kit.rules():
+                self.kit.memory.write(RULES, have.rstrip("\n") + f"\n- {text} (you)\n", "rule")
+            if self.state.data.get("rule_offer") == text:
+                self.state.data.pop("rule_offer")
+            self.state.save()
+
+    def no_rule(self, text: str) -> None:
+        with self.state.lock:
+            self.state.data["rules_no"] = [*self.state.data.get("rules_no", []), text][-100:]
+            self.state.data.pop("rule_offer", None)
+            self.state.save()
 
     def seen(self, keys: list[str]) -> None:
         """The user looked at these (none named: at everything)."""

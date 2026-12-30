@@ -126,3 +126,69 @@ def test_each_tier_has_its_model(tmp_path):
     assert (b.model_for("background"), b.model_for("decision"), b.model_for("text")) == ("flash", "luna", "luna")
     from powertools.assistant import skills
     assert (skills.TRIAGE.tier, skills.MATCH.tier, skills.STATE.tier, skills.DRAFT.tier) == ("decision", "background", "background", "text")
+
+
+def test_the_first_look_back_sieves_copies_reviews_and_estimates(tmp_path):
+    from .test_assistant import addr
+    a, g = make(tmp_path, auto_drafts=False)
+    boss = addr("Boss", "boss@example.invalid")
+    g.threads["cv5"] = [mail("e5", "cv5", "All hands notes", 3, boss, "Notes for the whole team.", (boss,))]
+    g.threads["cv6"] = [mail("e6", "cv6", "Old plan", 24 * 50, ANNA, "Please send the plan.")]
+    m = a.kit.llm
+    m.over["screen"] = {"keep": []}
+    e = a.updates.estimate()
+    assert [r["days"] for r in e["ranges"]] == [30, 60, 90, 365] and e["ranges"][0]["mail"] >= 4
+    a.updates.start({"kind": "days", "days": 90}, scan=True)
+    assert a.state.item("mail:cv5")["by"] == "screen" and len(m.asked("screen")) == 1
+    v = a.view()
+    assert {i["key"] for i in v["review"]["tasks"]} >= {"mail:cv1"}
+    assert all(i.get("proposed") for i in v["review"]["tasks"])
+    a.updates.accept_review()
+    assert a.view()["review"]["tasks"] == []
+
+
+def test_corrections_become_rules_and_only_the_fitting_ones_reach_the_model(tmp_path):
+    a, g = updated(tmp_path)
+    for key in ("mail:cv4", "teams:c1"):
+        a.state.item(key)["person"] = "Jan"
+        a.actions.act(key, "category", "ignore")
+    offer = a.view()["rule_offer"]
+    assert offer == "Ignore: Jan"
+    a.actions.add_rule(offer)
+    a.actions.add_rule("Mail from the release team is never urgent")
+    assert a.view()["rules"] == ["Ignore: Jan", "Mail from the release team is never urgent"] and a.view()["rule_offer"] == ""
+    assert a.kit.ignored_by_rule({"title": "Lunch", "people": "Jan"}) == "Ignore: Jan"
+    told = a.kit.corrections({"title": "Review of rule 12", "people": "Anna"})
+    assert "never urgent" in told and "Ignore: Jan" not in told
+
+
+def test_finished_tasks_and_closed_projects_go_to_the_wiki_folder_once(tmp_path):
+    from powertools import clock
+    a, g = updated(tmp_path, output_dir=str(tmp_path / "out"))
+    a.tasks.note("mail:cv1", "Sent it by mail")
+    a.actions.act("mail:cv1", "done")
+    a.state.item("mail:cv1")["done_at"] = clock.days_ago(2)
+    mid = a.memory.create_matter("Rules review")
+    a.memory.set_status(mid, "closed")
+    from powertools.assistant.history import History
+    assert History(a.kit).export() >= 1
+    files = list((tmp_path / "out" / "tasks").rglob("*.md"))
+    text = next(f for f in files if "projects" not in f.parts).read_text(encoding="utf-8")
+    assert "powertools-task" in text and "Sent it by mail" in text and "https://o/e1" in text
+    assert (tmp_path / "out" / "tasks" / "projects" / "rules-review.md").is_file()
+    assert History(a.kit).export() == 0
+
+
+def test_a_meeting_is_sorted_from_its_transcript_and_knows_who_i_am(tmp_path):
+    from types import SimpleNamespace
+
+    from powertools.assistant import collect
+    from powertools.exclusions import Exclusions
+    from powertools.meetings import summary
+    assert '"Me" is Piotr B' in summary.system_prompt({"title": "Weekly"}, me="Piotr B")
+    md = tmp_path / "m.md"
+    md.write_text("# Weekly\n\n## Summary\n\nx\n\n## Transcript\n\n- **[00:01:02] Others:** Piotr, can you check rule 12 by Friday?\n", encoding="utf-8")
+    s = SimpleNamespace(id="s1", meta={"summary_status": "done", "started": 2e9, "title": "Weekly", "attendees": ["Anna"], "md": str(md),
+                                       "summary": {"summary": "Rules.", "key_points": ["Rule 12"]}})
+    item = next(collect.meeting_items([s], collect.datetime(2020, 1, 1).astimezone(), Exclusions([])))
+    assert "can you check rule 12 by Friday?" in item["text"] and "Summary written by a model" in item["text"]

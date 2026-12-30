@@ -237,6 +237,19 @@ follows an organisation's own repository can also open a filled-in GitHub issue 
 - **Since the last Update**: what is new, what changed, what closed by itself (with the reason) and the pairs that may be
   the same task (*Merge them* / *They are different*: never merged by itself). The whole Update can be undone there.
 - **The chat is docked** on the right, a quarter of the window, on every tab (it floats when the window is narrow).
+- **The first look back**: before the first Update, choose 30, 60, 90 or 365 days. It counts first (mail threads, chats,
+  how many go to the model, minutes, AI credits) from the lists alone. Mail where you are only in copy and never wrote is
+  looked through by the cheap model first ("keep when unsure"); what it leaves out stays visible as "only in copy". It may
+  use more than the daily limit (what the estimate said and some more). Everything it finds waits in *Review of the first
+  look*; tasks older than 30 days where you had the last word are *probably done* (each can be brought back).
+- **Rules**: when you correct the same thing twice (for one person), Today offers a rule; Projects > Rules lists them
+  (`rules.md` in the memory, editable). `Ignore: <a person or a word>` is applied without the model; the others go to the
+  model, and only the corrections and rules about the conversation's people and words, not simply the last ones.
+- **Finished tasks go to the wiki**: a day after a task is done (so Undo still works) it is written once to
+  `tasks/<yyyy-mm>/` in the export folder (`source: powertools-task`: name, project, people, how it closed, sources, notes,
+  history); a closed project to `tasks/projects/`. The wiki takes them from there.
+- **Meetings**: the summary names you instead of "Me", and a recorded meeting is sorted from its transcript (the start and
+  the newest part), so a task from a meeting is proven by what was said, not by the summary.
 - **Models by role** (Settings > AI, with Copilot): a cheap model for what nothing depends on (project names, the state of a
   project, parts of a long meeting, dictation clean-up), the decision model for what is open, closed and important, and the
   main model for texts. Empty means the main model.

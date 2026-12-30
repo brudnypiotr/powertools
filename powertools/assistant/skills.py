@@ -84,6 +84,11 @@ name), "to" whom, "what" in at most 12 words, "due" as written or "", "quote" co
                                     quote=STR), MAX_ASKS),
                     commitments=_list(_obj(who=STR, to=STR, what=STR, due=STR, quote=STR), 3)), 1100, tier="decision")
 
+SCREEN = Skill("screen", """{{me}} reads work mail. You get numbered mail threads in which {{me}} is only in copy and never wrote. Say which of them
+may hold something for {{me}}: a question, a task, a decision, a deadline, a problem {{me}} should know about, or {{me}}'s name.
+"keep": the numbers of those. When you are not sure, keep it: a thread left out is not read by anyone.""",
+               _obj(keep=_list(STR)), 400, tier="background")
+
 MATCH = Skill("match matters", """{{me}} runs several matters (projects, cases, problems) at once. You get the list of open matters and a list of
 conversations. For each conversation give the id of the matter it belongs to, or "" when none clearly fits. Being about
 the same kind of thing is not enough: it must be the same matter. "new": when several conversations, or one important
@@ -198,4 +203,4 @@ def _commitment(r: dict, text: str) -> dict | None:
 
 
 __all__ = ["ASK", "BACKGROUND", "BRIEF", "BRIEF_TASKS", "CATEGORIES", "DRAFT", "INTERACTIVE", "MATCH", "PREP", "REMEMBER", "REVISE",
-           "STATE", "Skill", "TRIAGE", "clean_triage", "gives_orders", "language", "quoted"]
+           "SCREEN", "STATE", "Skill", "TRIAGE", "clean_triage", "gives_orders", "language", "quoted"]

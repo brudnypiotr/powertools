@@ -196,6 +196,7 @@ class MeetingManager:
         self.settings, self.engine, self.llm = settings, engine, llm
         self.on_change = on_change or (lambda: None)
         self.on_event = on_event or (lambda kind, session: None)  # started | stopped | saved | summarized
+        self.me = lambda: ""                                       # the user's name, from the Recap once it knows it
         self.muted = False  # "Me" muted right now (hotkey, button or TeamsLink)
         self.root = root or data_dir() / "meetings"
         self.root.mkdir(parents=True, exist_ok=True)
@@ -478,7 +479,7 @@ class MeetingManager:
         step("waiting for the model")
         session.save()
         try:
-            result = summary.summarize(self.llm, session.meta, segs, step)
+            result = summary.summarize(self.llm, session.meta, segs, step, self.me())
         except (LLMError, OSError) as e:
             session.meta.update(summary_status="error", summary_error=str(e)[:300])
             log.warning("meeting summary failed: %s", e)

@@ -84,15 +84,27 @@ function renderToday() {
   renderHead();
   if (!R.setup_done) return renderSetup();
   if (job.state === "needs_token" && V.mode !== "connect" && V.asked !== job.id) { V.asked = job.id; V.mode = "connect"; }
+  if (!R.updated && !running() && job.state !== "needs_token" && V.mode === "brief") { V.sel = "start"; V.mode = "start"; }   // the first look back
+  if (R.updated && V.mode === "start") { V.sel = ""; V.mode = "brief"; }
   segments("#today-tabs", TABS.map(([id, name]) => [id, name, shownRows(id).length]), V.tab, "seg");
   const groups = GROUPS[V.tab]().filter((g) => g.rows.length), me = V.tab === "me";
-  draw("#today-rows", [problems(job), me ? briefRow() + reportRow() + checkLine() : "", ...groups.map(groupHtml), me ? suggestions() + KEYS : "",
+  draw("#today-rows", [problems(job), me ? startRows() + briefRow() + reportRow() + ruleOffer() + checkLine() : "", ...groups.map(groupHtml), me ? suggestions() + KEYS : "",
     groups.length || !R.updated ? "" : `<div class="empty"><b>Nothing here.</b></div>`, V.tab === "chg" && R.ask_feedback ? MISSED : ""].join(""));
   renderBody();
 }
 const current = (r) => ({ ...r, title: (r.mark ? r.mark + " " : "") + r.title, kind: r.hot ? "hot" : TOP.has(r.id) && r.mark === "◆" ? "why" : "",
   current: V.mode === "item" && V.sel === r.id });
 const KEYS = `<p class="keys"><kbd>x</kbd> done · <kbd>s</kbd> star · <kbd>l</kbd> tomorrow · <kbd>e</kbd> edit · <kbd>↑↓</kbd> move</p>`;
+function startRows() {   // before the first look back, and the review after it
+  const rv = R.review || { tasks: [], old: [] }, n = rv.tasks.length + rv.old.length;
+  if (!R.updated) return rowHtml({ id: "start", title: "First look back", sub: "Choose how far, see what it costs", current: V.mode === "start" });
+  return n ? rowHtml({ id: "review", title: "Review of the first look", sub: `${rv.tasks.length} tasks, ${rv.old.length} probably done`, tag: "to review", kind: "hot", current: V.mode === "review" }) : "";
+}
+function ruleOffer() {   // two alike corrections: keep it as a rule?
+  if (!R.rule_offer) return "";
+  return `<div class="unsure" data-rule="${esc(R.rule_offer)}"><b>Keep this as a rule?</b><span>${esc(R.rule_offer)}</span>
+    <div class="row0">${button("Save the rule", "primary", { do: "rule-yes" })}${button("No", "quietbtn", { do: "rule-no" })}</div></div>`;
+}
 function reportRow() {    // since the last Update: new, changed, closed by themselves, to settle
   const r = R.report || {}, n = (k) => (r[k] || []).length;
   if (!r.at || !(n("new") + n("updated") + n("closed") + n("unsure"))) return "";

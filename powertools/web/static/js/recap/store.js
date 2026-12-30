@@ -31,7 +31,7 @@ async function loadRecap() {
 const openOfMine = () => [...R.decisions, ...R.mine];
 const meetingsToday = () => R.events.filter((e) => isToday(e.start));
 const select = (id) => {
-  V.sel = id; V.mode = id === "report" ? "report" : id ? "item" : "brief"; V.wrong = false; V.editing = false; V.merging = false;
+  V.sel = id; V.mode = ["report", "review", "start"].includes(id) ? id : id ? "item" : "brief"; V.wrong = false; V.editing = false; V.merging = false;
   dispatchEvent(new Event("selected"));     // the chat says what it is about
 };
 const backToItem = () => { V.mode = V.sel ? "item" : "brief"; };
