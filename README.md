@@ -7,6 +7,9 @@ matters, drafts, meeting cards and a memory in Markdown. The language model is t
 as you choose.
 Everything runs in user space: no admin rights, PowerShell 5.1, private Python.
 
+Full documentation (onboarding, features, architecture, flows, the model, data, settings, troubleshooting): open
+[docs/powertools.html](docs/powertools.html) in a browser.
+
 ## Dictation (step 1)
 
 Double-click `powertools.cmd` (a git clone, or the ZIP from GitHub unpacked anywhere: the setup turns a ZIP copy into a clone of github.com/brudnypiotr/powertools so Update works). The first start runs the setup (no admin rights): a Python with tkinter
