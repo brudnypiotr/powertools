@@ -109,6 +109,12 @@ def talk_delete(h, turn_id):
     h.send(200, h.app.assistant.asking.talk())
 
 
+@route("POST", r"/api/assistant/talk/([0-9a-f]+)/applied")
+def talk_applied(h, turn_id):
+    h.app.assistant.asking.applied(turn_id, int(h.json_body().get("n", -1)))
+    h.send(200, h.app.assistant.asking.talk())
+
+
 @route("DELETE", "/api/assistant/talk")
 def talk_clear(h):
     h.app.assistant.asking.forget()

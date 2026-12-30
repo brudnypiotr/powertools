@@ -375,7 +375,7 @@
 <section id="chat" class="chat hidden" aria-label="Ask">
   <div id="chat-grip" title="Drag to make it larger"></div>
   <header><b>Ask</b><span class="grow"></span><button type="button" id="chat-clear" class="hidden" title="Delete the conversation">New</button><button type="button" id="chat-big" title="Larger or smaller" aria-label="Larger or smaller" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><button type="button" id="chat-close" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
-  <div id="chat-body"></div><div id="chat-about"></div>
+  <div id="chat-live" class="hidden" aria-live="polite"></div><div id="chat-body"></div><div id="chat-about"></div>
   <form id="chat-form"><textarea name="q" id="chat-q" rows="1" autocomplete="off" aria-label="Ask" placeholder="Ask, or tell me what changed"></textarea><button class="primary" id="chat-send">Ask</button></form>
 </section>
 <dialog id="about">

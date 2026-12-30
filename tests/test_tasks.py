@@ -192,3 +192,37 @@ def test_a_meeting_is_sorted_from_its_transcript_and_knows_who_i_am(tmp_path):
                                        "summary": {"summary": "Rules.", "key_points": ["Rule 12"]}})
     item = next(collect.meeting_items([s], collect.datetime(2020, 1, 1).astimezone(), Exclusions([])))
     assert "can you check rule 12 by Friday?" in item["text"] and "Summary written by a model" in item["text"]
+
+
+def test_the_chat_proposes_changes_to_tasks_and_drops_made_up_ids(tmp_path):
+    a, g = updated(tmp_path)
+    a.kit.llm.over["ask"] = lambda u: {"answer": "Closing it.", "sources": [], "actions": [
+        {"do": "done", "task": "T1", "value": ""}, {"do": "merge", "task": "T2", "value": "T1"},
+        {"do": "done", "task": "T99", "value": ""}, {"do": "add", "task": "", "value": "Call Ola"}, {"do": "fly", "task": "T1", "value": ""}]}
+    turn = a.asking.ask("Close the first one and merge the second into it, and add: call Ola?")
+    acts = turn["actions"]
+    assert [x["do"] for x in acts] == ["done", "merge", "add"] and acts[1]["value"] == acts[0]["key"]
+    assert a.state.item(acts[0]["key"])["status"] == "open"               # only proposed
+    a.asking.applied(turn["id"], 0)
+    assert a.asking.talk()[-1]["actions"][0]["applied"]
+
+
+def test_the_live_assistant_notes_finds_questions_to_me_and_suggests_answers(tmp_path):
+    from types import SimpleNamespace
+    a, g = updated(tmp_path)
+    m = a.kit.llm
+    m.over["live_notes"] = {"notes": ["Migration moved to 15 January"]}
+    m.over["questions_to_me"] = lambda u: {"asked": [{"n": "1", "question": "Can Piotr check rule 12 by Friday?"}]}
+    m.over["live_answer"] = {"answers": ["Yes, by Friday.", "I will check and come back by Thursday."]}
+    live = [{"speaker": "others", "start": 0, "end": 60, "text": "The migration moves to 15 January."},
+            {"speaker": "others", "start": 70, "end": 130, "text": "Piotr, can you check rule 12 by Friday?"},
+            {"speaker": "me", "start": 131, "end": 140, "text": "Let me see."}]
+    s = SimpleNamespace(id="s1", live=live, meta={"status": "recording", "title": "Weekly", "attendees": []})
+    a.live.tick(s)
+    v = a.live.view(s)
+    assert v["notes"] == ["Migration moved to 15 January"] and v["asked"][0]["question"].startswith("Can Piotr")
+    assert a.live.answer(s, 0)[1].startswith("I will check")
+    t = a.live.to_task(s, 0)
+    assert t["key"] in open_keys(a)
+    a.live.tick(s)
+    assert len(m.asked("live notes")) == 1                    # nothing new was said

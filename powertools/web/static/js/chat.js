@@ -67,9 +67,15 @@ function edit(x) {
   const act = { applied: button("Undo", "inbtn", { c: "undo", id: x.id }), proposed: button("Save this", "inbtn", { c: "accept", file: x.file, old: x.old, new: x.new }) }[x.state];
   return `<div class="edit ${esc(x.state)}"><b>${esc(x.file)}</b>${x.old ? `<div class="del">${esc(x.old)}</div>` : ""}${x.new ? `<div class="ins">${esc(x.new)}</div>` : ""}${act || `<span class="err">${esc(x.error)}</span>`}</div>`;
 }
+const DO = { done: "Done", star: "Star", snooze: "Later, until", merge: "Merge into", project: "Move to", add: "New task", rename: "Rename to" };
+function action(x, n) {   // a change the model proposes; nothing happens until the click
+  const what = { merge: x.into, project: x.project, snooze: x.value, add: x.value, rename: x.value }[x.do] || "";
+  return `<div class="edit proposed"><b>${esc(DO[x.do])}${what ? ": " + esc(what) : ""}</b>${x.title ? `<div class="muted small">${esc(x.title)}</div>` : ""}
+    ${x.applied ? `<span class="muted small">Applied</span>` : button("Apply", "inbtn", { c: "apply", n })}</div>`;
+}
 const TURN = [["again", "✎", "Edit the question"], ["copy", "⧉", "Copy the answer"], ["draft", "↳", "Make a draft of it"], ["del", "✕", "Delete"]];
 const turn = (t) => `<div class="turn" data-id="${esc(t.id)}"><div class="q">${t.about ? `<small>${esc(t.about)}</small>` : ""}${esc(t.question)}</div>
-  <div class="a"><div class="text">${esc(t.answer)}</div>${t.sources.length ? `<div class="muted small">${t.sources.map(source).join(", ")}</div>` : ""}${t.edits.map(edit).join("")}
+  <div class="a"><div class="text">${esc(t.answer)}</div>${t.sources.length ? `<div class="muted small">${t.sources.map(source).join(", ")}</div>` : ""}${t.edits.map(edit).join("")}${(t.actions || []).map(action).join("")}
   <span class="tools">${TURN.map(([c, sign, label]) => `<button type="button" data-c="${c}" title="${label}" aria-label="${label}">${sign}</button>`).join("")}</span></div></div>`;
 const hello = () => `<p class="lead">Answers come from your matters, mail, chats, calendar and notes, with sources. Say what is different and it is remembered.</p>
   <p class="writefor">${IDEAS.map((x) => button(x, "inbtn", { c: "ask", q: x })).join("")}</p>`;
@@ -111,7 +117,27 @@ q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e
 form.addEventListener("submit", (e) => { e.preventDefault(); ask(q.value); });
 q.insertAdjacentHTML("afterend", micButton("Dictate the question"));
 
+const APPLY = {
+  done: (x) => api("POST", "/api/assistant/act", { key: x.key, action: "done" }),
+  star: (x) => api("POST", "/api/assistant/act", { key: x.key, action: "star" }),
+  snooze: (x) => api("POST", "/api/assistant/act", { key: x.key, action: "snooze", value: x.value }),
+  project: (x) => api("POST", "/api/assistant/act", { key: x.key, action: "matter", value: x.value }),
+  merge: (x) => api("POST", "/api/tasks/merge", { keys: [x.key], into: x.value }),
+  add: (x) => api("POST", "/api/tasks", { name: x.value }),
+  rename: (x) => api("POST", "/api/assistant/act", { key: x.key, action: "edit", value: JSON.stringify({ name: x.value }) }),
+};
 const CLICK = {
+  "live-answer": async (b) => { b.textContent = "Thinking..."; await api("POST", "/api/meetings/live/answer", { n: Number(b.dataset.n) }); live = await api("GET", "/api/meetings/live"); renderLive(); },
+  "live-task": async (b) => { await api("POST", "/api/meetings/live/task", { n: Number(b.dataset.n) }); live = await api("GET", "/api/meetings/live"); renderLive(); toast("Task made"); },
+  "live-notes": async () => { live = await api("POST", "/api/meetings/live/notes"); renderLive(); },
+  apply: async (b, t) => {
+    const n = Number(b.dataset.n), x = t.actions[n];
+    await APPLY[x.do](x);
+    talk = await api("POST", `/api/assistant/talk/${t.id}/applied`, { n });
+    render();
+    await loadRecap();
+    toast("Applied");
+  },
   ask: (b) => ask(b.dataset.q),
   file: (b) => { V.mFile = b.dataset.file; V.mTab = "files"; showTab("matters"); },
   undo: async (b) => { await undoMemory(b.dataset.id); b.remove(); },
@@ -133,5 +159,25 @@ box.addEventListener("click", async (e) => {
   try { await CLICK[b.dataset.c](b, row && talk.find((t) => t.id === row.dataset.id)); } catch (err) { say(err.message); }
 });
 addEventListener("selected", () => setTimeout(renderAbout));
+
+// ---------------------------------------------------------------- while a meeting is recorded: notes, questions to me, what to answer
+let live = { recording: false };
+const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+function renderLive() {
+  const box = $("#chat-live");
+  box.classList.toggle("hidden", !live.recording);
+  if (!live.recording) return draw("#chat-live", "");
+  const asked = live.asked.map((q, n) => `<div class="asked"><b>${esc(q.question)}</b> <span class="muted small">${clock(q.at)}</span>
+    ${q.answers ? `<ol>${q.answers.map((a) => `<li>${esc(a)}</li>`).join("")}</ol>` : ""}
+    <div>${button(q.answers ? "Other answers" : "What to answer?", "inbtn", { c: "live-answer", n })} ${q.task ? `<span class="muted small">Task made</span>` : button("Make it a task", "inbtn", { c: "live-task", n })}</div></div>`).join("");
+  draw("#chat-live", `<b>Meeting: ${esc(live.title)}</b> <span class="muted small">${esc(live.behind)}</span>
+    ${live.notes.length ? `<ul>${live.notes.slice(-8).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted small">Notes come every two minutes of talk.</p>`}
+    ${asked ? `<div><b>To you</b>${asked}</div>` : ""}${button("Notes now", "inbtn", { c: "live-notes" })}`);
+}
+async function pollLive() {
+  try { if (keep.open && R && R.setup_done) { live = await api("GET", "/api/meetings/live"); renderLive(); } } catch { /* the app restarts */ }
+  setTimeout(pollLive, live.recording ? 10000 : 30000);
+}
+pollLive();
 onLoaded(() => { if (V.sel !== noContext) noContext = ""; place(); if (keep.open) { if (!talk.length && !waiting) load(); else renderAbout(); } });
 place();

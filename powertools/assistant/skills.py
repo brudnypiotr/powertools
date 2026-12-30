@@ -39,6 +39,7 @@ class Skill:
     max_tokens: int = 500
     num_ctx: int = 8192
     english: bool = True         # False: the skill writes in the language of the conversation
+    optional: tuple = ()         # lists a small model may leave out: taken as empty
     tier: str = "text"           # which model: "background" (cheap, nothing depends on it), "decision" (what is open, closed, important), "text"
 
     def run(self, llm, user: str, priority: int = INTERACTIVE, timeout: float = 240, provider: str = "", **values) -> dict:
@@ -50,6 +51,8 @@ class Skill:
         content, stats = llm.chat(system, user, self.schema, priority=priority, max_tokens=self.max_tokens,
                                   num_ctx=self.num_ctx, timeout=timeout, task=self.name, tier=self.tier, **kw)
         data = parse_json(content)
+        for k in self.optional:
+            data.setdefault(k, [])
         missing = [k for k in self.schema["required"] if k not in data]
         if missing:
             raise LLMError(f"{self.name}: the model left out {', '.join(missing)}")
@@ -135,7 +138,12 @@ without anything that is only about this message (facts, dates, names); when the
 
 ASK = Skill("ask", """You answer {{me}}'s questions about {{me}}'s own work from the sources given (S1, S2, ...). "answer": at most 120 words, concrete;
 when the sources do not say it, say that you do not know. Do not name source ids in it. "sources": ids of the sources used.
-{{profile}}""", _obj(answer=STR, sources=_list(STR)), 1500, 16384)
+"actions": only when {{me}} asks you to change tasks (close, star, postpone, merge, move to a project, add, rename), what to
+change, one per task, using the task ids (T1, T2, ...): "do" one of done, star, snooze, merge, project, add, rename; "task" the id
+("" for add); "value": for snooze the date YYYY-MM-DD, for merge the id of the task it goes into, for project the project's
+name, for add and rename the task's words, else "". Nothing is changed until {{me}} clicks; usually empty.
+{{profile}}""", _obj(answer=STR, sources=_list(STR), actions=_list(_obj(do=STR, task=STR, value=STR), 10)),
+          1800, 16384, optional=("actions",))
 
 REMEMBER = Skill("remember", """{{me}} tells you something about {{me}}'s work: a correction, a change or a fact to remember. Put it into the memory
 files. You get the files and what {{me}} said. "edits": one per fact, usually exactly one. "file": the name of the file it

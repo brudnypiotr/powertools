@@ -22,6 +22,7 @@ from .digest import Digest, Progress
 from .drafts import Drafts
 from .filing import Filing
 from .kit import Kit
+from .live import Live
 from .memory import Memory
 from .people import People
 from .sorting import Sorting
@@ -46,6 +47,7 @@ class Assistant:
         self.answers = Answers(kit, digest, lambda: self.updates.running)
         self.actions = Actions(kit, self.filing)
         self.tasks = Tasks(kit)
+        self.live = Live(kit)
         self.compare = Compare(kit, self.sorting).run
         self.view = View(kit, self.updates, self.answers, self.drafts).build
 

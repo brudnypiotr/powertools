@@ -250,6 +250,12 @@ follows an organisation's own repository can also open a filled-in GitHub issue 
   history); a closed project to `tasks/projects/`. The wiki takes them from there.
 - **Meetings**: the summary names you instead of "Me", and a recorded meeting is sorted from its transcript (the start and
   the newest part), so a task from a meeting is proven by what was said, not by the summary.
+- **While a call is recorded** the chat shows notes every two minutes of talk (cheap model), the questions put to you (found
+  by your name or "can you ..." in the Others track, confirmed by the decision model), and on a click two or three answers you
+  could say now (the main model, with your tasks), or a task made of the question. It reads the live transcript, so it is
+  about half a minute behind.
+- **The chat changes tasks** when you ask it to ("close the one about the agenda", "merge these", "add: call Ola"): each change
+  is a card with *Apply*; nothing changes before the click, and an id the model made up is dropped.
 - **Models by role** (Settings > AI, with Copilot): a cheap model for what nothing depends on (project names, the state of a
   project, parts of a long meeting, dictation clean-up), the decision model for what is open, closed and important, and the
   main model for texts. Empty means the main model.

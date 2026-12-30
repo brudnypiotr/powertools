@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 
+from ..llm import LLMError
 from ..meetings.manager import EXCLUDED
 from .server import route
 
@@ -140,3 +141,35 @@ def meeting_delete(h, sid):
 @route("GET", "/api/meetings/devices")
 def meeting_devices(h):
     h.send(200, h.app.meeting_devices())
+
+
+# ------------------------------------------------------------------ the assistant while a call is recorded
+@route("GET", "/api/meetings/live")
+def live_view(h):
+    h.send(200, h.app.assistant.live.view(h.app.meetings.current))
+
+
+@route("POST", "/api/meetings/live/notes")
+def live_notes(h):
+    """Notes now, without waiting for two minutes of talk."""
+    h.app.assistant.live.tick(h.app.meetings.current, force=True)
+    h.send(200, h.app.assistant.live.view(h.app.meetings.current))
+
+
+def _current(h):
+    if h.app.meetings.current is None:
+        raise ValueError("no meeting is recorded now")
+    return h.app.meetings.current
+
+
+@route("POST", "/api/meetings/live/answer")
+def live_answer(h):
+    try:
+        h.send(200, {"answers": h.app.assistant.live.answer(_current(h), int(h.json_body().get("n", -1)))})
+    except LLMError as e:
+        raise ValueError(str(e)) from e
+
+
+@route("POST", "/api/meetings/live/task")
+def live_task(h):
+    h.send(200, h.app.assistant.live.to_task(_current(h), int(h.json_body().get("n", -1))))
