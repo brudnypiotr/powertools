@@ -256,6 +256,11 @@ follows an organisation's own repository can also open a filled-in GitHub issue 
   about half a minute behind.
 - **The chat changes tasks** when you ask it to ("close the one about the agenda", "merge these", "add: call Ola"): each change
   is a card with *Apply*; nothing changes before the click, and an id the model made up is dropped.
+- **An attached wiki** (Settings > Wiki folder, optional: everything works without it). Its pages are sources for Ask and
+  the meeting cards. powertools writes a zone of its own there, `wiki/live/` (Powertools Live, Open Tasks, Today, Projects,
+  Meetings Ahead, and `open-tasks.json`), rewritten when something changes (checked every 20 s and after every Update),
+  with wikilinks to the wiki's pages of the same projects and people. The wiki's agent reads it; it never edits it, and
+  powertools never edits the wiki's own pages.
 - **Models by role** (Settings > AI, with Copilot): a cheap model for what nothing depends on (project names, the state of a
   project, parts of a long meeting, dictation clean-up), the decision model for what is open, closed and important, and the
   main model for texts. Empty means the main model.

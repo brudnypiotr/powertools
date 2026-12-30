@@ -23,6 +23,7 @@ from .drafts import Drafts
 from .filing import Filing
 from .kit import Kit
 from .live import Live
+from .wiki import Wiki
 from .memory import Memory
 from .people import People
 from .sorting import Sorting
@@ -48,8 +49,25 @@ class Assistant:
         self.actions = Actions(kit, self.filing)
         self.tasks = Tasks(kit)
         self.live = Live(kit)
+        self.wiki = kit.wiki = Wiki(kit)
         self.compare = Compare(kit, self.sorting).run
         self.view = View(kit, self.updates, self.answers, self.drafts).build
+        kit.view = self.view
+
+    def write_wiki(self) -> int:
+        """The live pages of the attached wiki (nothing without one); unchanged pages are not written again."""
+        if self.wiki.vault() is None:
+            return 0
+        return self.wiki.write(self.view())
+
+    def watch_wiki(self, stop) -> None:
+        """Every 20 seconds: what changed in the window reaches the wiki's live pages."""
+        while not stop.wait(20):
+            try:
+                self.write_wiki()
+            except Exception as e:       # a locked file or a folder that is gone: tried again
+                import logging
+                logging.getLogger("powertools.assistant").warning("wiki live pages: %s", e)
 
     def stop(self) -> None:
         """Stop the running Update (or look for answers): what is sorted stays, the range is read again next time."""

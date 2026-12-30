@@ -117,7 +117,8 @@ class Briefs(Part):
         names = {p.lower() for p in e["people"]} - {self.state.me.lower()}
         related = [i for i in self.state.open() if names & {x.lower() for x in collect.names(i)}][:12] if len(names) <= 12 else []
         promises = [p for p in self.state.promises() if names & {p["who"].lower(), p["to"].lower()}][:10]
-        known = rank(f"{e['title']} {e['title']} {' '.join(list(names)[:6])} {e['invite'][:400]}", self.kit.memory.chunks(SAID_IN), 6)
+        query = f"{e['title']} {e['title']} {' '.join(list(names)[:6])} {e['invite'][:400]}"
+        known = rank(query, self.kit.memory.chunks(SAID_IN), 6) + (self.kit.wiki.find(query, 4) if self.kit.wiki is not None else [])
         when = export.local(export.parse_time(e["start"]))
         return "\n\n".join([
             f"Meeting: {e['title']}\nWhen: {when:%A %Y-%m-%d %H:%M}\nPeople: {', '.join(e['people'][:20])}\nInvitation:\n{e['invite'] or '(empty)'}",

@@ -21,6 +21,8 @@ DOS = ("done", "star", "snooze", "merge", "project", "add", "rename")
 class Ask(Part):
     def _sources(self, question: str) -> list[dict]:
         chunks = self.kit.memory.chunks(SAID_IN)
+        if self.kit.wiki is not None and self.kit.wiki.vault() is not None:
+            chunks += self.kit.wiki.chunks()              # the attached wiki: data like the rest
         chunks += [self._conversation(i, 1800) for i in self.state.all() if not i.get("parent") and not i.get("deleted")]
         for e in self.state.data["events"]:
             chunks.append({"file": "", "title": f"Calendar: {e['title']}", "link": e["link"],

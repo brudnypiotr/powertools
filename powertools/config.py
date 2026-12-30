@@ -53,6 +53,7 @@ DEFAULTS: dict = {
     "copilot_model_decisions": "",   # model that decides what is open, closed, merged or important; "" = copilot_model
     "copilot_effort": "low",     # reasoning effort; "" = the model's default
     "copilot_daily_credits": 80, # AI credits per day, 0 = no limit
+    "wiki_dir": "",              # an Obsidian vault (e.g. claude-obsidian): read as sources, live/ written there; "" = no wiki
     "memory_dir": "",            # "" = Documents\\powertools\\memory (never the export folder: that one may be a shared inbox)
     "exclude": [],               # never read: people, words in a title, "folder: <mail folder>"
     "setup_done": False,         # the first-start questions of the Recap were answered

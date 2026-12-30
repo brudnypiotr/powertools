@@ -440,6 +440,7 @@ class App:
         self._watch_engine()
         threading.Thread(target=self.assistant.answers.watch, args=(self._quit,), name="answers", daemon=True).start()
         threading.Thread(target=self.assistant.live.watch, args=(self.meetings, self._quit), name="live-assistant", daemon=True).start()
+        threading.Thread(target=self.assistant.watch_wiki, args=(self._quit,), name="wiki-live", daemon=True).start()
         if open_browser and self.settings["open_window_on_start"]:
             self.open_window()
 

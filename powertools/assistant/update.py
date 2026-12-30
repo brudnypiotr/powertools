@@ -137,6 +137,12 @@ class Updates(Part):
         self.state.save()
         if plan.brief:
             self._write_brief(plan)
+        if self.kit.wiki is not None and self.kit.wiki.vault() is not None:
+            self.progress.step("writing the wiki's live pages")
+            try:
+                self.kit.wiki.write(self.kit.view())
+            except OSError as e:
+                plan.problems.append(f"The wiki's live pages could not be written: {e}")
         self.progress.say("")
         job.note(f"done in {d['last']['seconds']} s")
 

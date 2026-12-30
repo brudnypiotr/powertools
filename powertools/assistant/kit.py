@@ -28,6 +28,8 @@ class Kit:
     state: State
     jira: Any = None
     meetings: Any = None
+    wiki: Any = None             # the attached wiki (Wiki), when there is one
+    view: Any = None             # what the window shows (for the wiki's live pages)
 
     def exclusions(self) -> Exclusions:
         return Exclusions(self.settings["exclude"])

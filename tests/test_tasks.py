@@ -234,3 +234,29 @@ def test_the_recap_starts_over_and_keeps_what_the_user_taught(tmp_path):
     a.updates.start_over()
     d = a.state.data
     assert d["items"] == {} and d["cursor"] == "" and not d["updated"] and d["me"]["displayName"] == "Piotr B" and d["corrections"]
+
+
+def test_an_attached_wiki_gets_live_pages_and_is_read_as_a_source(tmp_path):
+    vault = tmp_path / "vault"
+    (vault / "wiki" / "projects").mkdir(parents=True)
+    (vault / "wiki" / "people").mkdir()
+    (vault / "wiki" / "projects" / "Rules Review.md").write_text("---\ntype: project\n---\n# Rules Review\n\nRule 12 belongs to Anna's team.\n", encoding="utf-8")
+    (vault / "wiki" / "people" / "Anna.md").write_text("# Anna\n\nAnna prefers mail.\n", encoding="utf-8")
+    a, g = updated(tmp_path, wiki_dir=str(vault))
+    mid = a.memory.create_matter("Rules review")
+    a.actions.act("mail:cv1", "matter", mid)
+    a.actions.act("mail:cv1", "star")
+    assert a.write_wiki() >= 1                                     # the Update wrote them; the star changed some
+    live = vault / "wiki" / "live"
+    tasks = (live / "Powertools Open Tasks.md").read_text(encoding="utf-8")
+    assert "type: \"live\"" in tasks and "## Top today" in tasks and "★" in tasks and "[[Rules Review]]" in tasks and "[[Anna]]" in tasks
+    assert json.loads((live / "open-tasks.json").read_text(encoding="utf-8"))["tasks"]
+    assert a.write_wiki() == 0                                     # nothing changed: nothing written
+    assert not (vault / "wiki" / "projects" / "Rules Review.md").read_text(encoding="utf-8").count("powertools")
+    found = a.wiki.find("Who owns rule 12?")
+    assert found and found[0]["title"] == "Wiki: Rules Review" and all("live/" not in c["wiki"] for c in a.wiki.chunks())
+
+
+def test_without_a_wiki_nothing_is_written(tmp_path):
+    a, g = updated(tmp_path)
+    assert a.write_wiki() == 0 and a.wiki.find("rule 12") == []
