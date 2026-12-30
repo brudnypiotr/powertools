@@ -168,6 +168,7 @@ class App:
                                    cleaner=lambda text: cleanup.clean(self.llm, text, self.settings["vocabulary"]))
         self.wording = Wording(self.settings, self.llm, deliver, self._on_wording_state, self.show_writing)
         self.wording_hotkey = None
+        self.reception = None         # only after `--signal` (reception.py)
         self.mute_hotkey = None
         from .assistant.service import Assistant
 
@@ -240,7 +241,7 @@ class App:
 
     def busy(self) -> str:
         """What an update would interrupt, or ''."""
-        if self.dictation.state in ("recording", "transcribing"):
+        if self.dictation.state in ("recording", "transcribing") or (self.reception and self.reception.receiving):
             return "dictation in progress"
         if self.meetings.current:
             return "a meeting is being recorded"
@@ -265,7 +266,7 @@ class App:
         self.open_window()
 
     def _on_wording_state(self, state: str) -> None:
-        if self.dictation.state == "idle":   # dictation owns the pill while it runs
+        if self.dictation.state == "idle" and not (self.reception and self.reception.receiving):   # dictation owns the pill while it runs
             self._on_state(state)
 
     def open_window(self, fresh: bool = False) -> None:
@@ -409,7 +410,7 @@ class App:
         (data_dir() / "port.txt").write_text(str(port))
         log.info("powertools %s on %s", __version__, self.url)
 
-        self.overlay = make_overlay(lambda: self.recorder.level)
+        self.overlay = make_overlay(self._level)
         log.info("overlay: %s", type(self.overlay).__name__)
         self._console_ctrl_c()
         self.engine.start()
@@ -423,6 +424,7 @@ class App:
             self.wording_hotkey.bind(self.settings["wording_hotkey"])
         except Exception as e:
             log.error("wording hotkey %s failed: %s", self.settings["wording_hotkey"], e)
+        self._start_reception()
         self.tray = Tray("powertools", self.settings["hotkey"], self.dictation.toggle, self.open_window, self.quit,
                          meeting=(lambda: bool(self.meetings.current), self.toggle_meeting, self.meetings.mark,
                                   lambda: self.meetings.muted, self.meetings.toggle_muted))
@@ -459,10 +461,26 @@ class App:
             self._shutdown()
         return 0
 
+    def _level(self) -> float:
+        return self.reception.recorder.level if self.reception and self.reception.receiving else self.recorder.level
+
+    def _start_reception(self) -> None:
+        from . import reception
+
+        device = reception.load()
+        if not device:
+            return
+        from .audio import Recorder
+
+        # its state goes to the pill only, not to the tray or the window
+        self.reception = reception.Reception(device, Recorder(), self.dictation, self.store, self.settings, self.dictation.deliver,
+                                             lambda state: self.overlay.show(state), self.notify)
+        self.reception.start()
+
     def _shutdown(self) -> None:
         """Everything that runs, one by one: a part that fails to stop does not keep the others running."""
         self._quit.set()
-        steps = [x.stop for x in (self.watcher, self.teams) if x]
+        steps = [x.stop for x in (self.watcher, self.teams, self.reception) if x]
         steps += [self.meetings.stop] if self.meetings.current else []
         steps += [x.unbind for x in (self.hotkey, self.wording_hotkey, self.mute_hotkey) if x]
         steps += [self.recorder.stop] if self.recorder.active else []
@@ -521,7 +539,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--console", action="store_true", help="also log to the console")
     ap.add_argument("--no-browser", action="store_true", help="do not open the window on start")
     ap.add_argument("--selftest", action="store_true", help="start the window server, call the API, exit")
+    ap.add_argument("--signal", nargs="?", const="", metavar="INPUT", help=argparse.SUPPRESS)     # see reception.py
     args = ap.parse_args(argv)
+    if args.signal is not None:
+        from . import reception
+        from .audio import input_devices
+
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="replace")      # a device name outside the console's code page
+        return reception.configure(args.signal, Settings(), input_devices())
     setup_logging(args.console or args.selftest)
 
     if args.selftest:

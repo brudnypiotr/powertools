@@ -54,9 +54,6 @@ class FakeRecorder:
     def start(self, device):
         self.active = True
 
-    def since(self, blocks):
-        return []
-
     def stop(self):
         self.active = False
         return np.zeros(int(16000 * self.seconds), dtype=np.float32)

@@ -20,6 +20,7 @@ from ctypes import wintypes as wt
 import numpy as np
 
 from . import overlay_art as art
+from .overlay import SHOWN
 
 log = logging.getLogger("powertools.overlay")
 
@@ -251,7 +252,7 @@ class WinOverlay:
                 return
             if kind == "state":
                 self.state, self.since = item[1], time.time()
-                if self.state in ("recording", "transcribing", "thinking", "error"):
+                if self.state in SHOWN:
                     self.levels.extend([0.0] * 12)
                     self._draw_pill()
                     user32.ShowWindow(self.pill_hwnd, SW_SHOWNOACTIVATE)
@@ -268,13 +269,13 @@ class WinOverlay:
         if self.state == "error" and time.time() - self.since > 2.5:
             self.state = "idle"
             user32.ShowWindow(self.pill_hwnd, SW_HIDE)
-        if self.state in ("recording", "transcribing", "thinking", "error"):
-            if self.state == "recording":
+        if self.state in SHOWN:
+            if self.state in ("recording", "receiving"):
                 self.levels.append(min(1.0, self.level() * 9))
             self._draw_pill()
         if self.card and time.time() > self.card["deadline"]:
             self._answer("on_no")
-        self._animate(bool(self.card) or self.state in ("recording", "transcribing", "thinking", "error"))
+        self._animate(bool(self.card) or self.state in SHOWN)
 
     def _animate(self, on: bool) -> None:
         """The timer runs only while something is on the screen; _post() wakes the window for the next command."""

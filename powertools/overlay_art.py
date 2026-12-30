@@ -42,15 +42,25 @@ def _font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
+def _bars(d, x0: float, n: int, t: float, levels: list[float], k: float) -> None:
+    gap, bw, cy = 8.6 * k, 4 * k, PILL_H * k / 2
+    for i in range(n):
+        lv = levels[-n + i] if len(levels) >= n - i else 0.0
+        idle = 0.10 + 0.05 * math.sin(t * 4.5 + i * 0.7)
+        bh = (5 + (PILL_H - 16) * max(min(lv, 1.0), idle)) * k
+        x = x0 * k + i * gap
+        d.rounded_rectangle((x, cy - bh / 2, x + bw, cy + bh / 2), radius=bw / 2, fill=WHITE)
+
+
 def pill(state: str, t: float, levels: list[float], scale: float = 1.0) -> Image.Image:
-    """state: recording | transcribing | thinking | error. t: seconds since the state began.
+    """state: recording | receiving | transcribing | thinking | error. t: seconds since the state began.
     levels: recent mic levels 0..1."""
     k = scale * SS
     w, h = int(PILL_W * k), int(PILL_H * k)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     r = h // 2
-    d.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=BG, outline=BORDER, width=max(1, int(k)))
+    d.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=RED if state == "receiving" else BG, outline=BORDER, width=max(1, int(k)))
     cy = h / 2
     if state == "recording":
         cx = 22 * k
@@ -61,14 +71,9 @@ def pill(state: str, t: float, levels: list[float], scale: float = 1.0) -> Image
         img.alpha_composite(glow)
         d = ImageDraw.Draw(img)
         d.ellipse((cx - pulse, cy - pulse, cx + pulse, cy + pulse), fill=RED)
-        n = 11
-        x0, gap, bw = 42 * k, 8.6 * k, 4 * k
-        for i in range(n):
-            lv = levels[-n + i] if len(levels) >= n - i else 0.0
-            idle = 0.10 + 0.05 * math.sin(t * 4.5 + i * 0.7)
-            bh = (5 + (PILL_H - 16) * max(min(lv, 1.0), idle)) * k
-            x = x0 + i * gap
-            d.rounded_rectangle((x, cy - bh / 2, x + bw, cy + bh / 2), radius=bw / 2, fill=WHITE)
+        _bars(d, 42, 11, t, levels, k)
+    elif state == "receiving":  # a signal, not speech: all red, only the bars, centred
+        _bars(d, 25.6, 12, t, levels, k)
     elif state == "transcribing":
         for i in range(3):
             phase = t * 6 - i * 0.8

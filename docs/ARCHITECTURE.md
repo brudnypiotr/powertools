@@ -44,10 +44,17 @@ replacement rules → paste with Ctrl+V → restore the clipboard. `initial_prom
 History (text only) in SQLite, with "add a correction" in the window. A post-processor hook exists for a future
 LLM and is off.
 
-**Text as a signal** (`modem.py`). While a dictation records, a `Listener` looks for a sync symbol and a header with a
-CRC. From then on the length is known, so the recording ends by itself; `decode` replaces Whisper and the text is pasted
-as it is. OFDM at 16 kHz, 36 ms symbols, DQPSK on 192 carriers (safe: DBPSK on 96), zlib, interleaved Reed-Solomon
-(64 or 128 parity bytes per block), a sync symbol every 32 symbols against dropped samples and clock drift, SHA-256.
+**Text as a signal** (`reception.py`, `modem.py`). Off by default and not in the window: `powertools.cmd --signal
+"<input>"` turns it on (`--signal` shows the state and the inputs, `--signal off` turns it off), then restart. It
+receives exact text that another computer plays into an audio input through a cable; receive only, this side never
+sends. That input is then open all the time (Windows shows a microphone in use); two seconds are kept in memory, nothing
+is saved. A signal starts the reception, ends it and is pasted into the active window, after a running dictation. The
+dictation has its own microphone and Whisper is not involved. A missing input is looked for every 10 s and never
+replaced by the default microphone. The red pill means a signal is coming in.
+`modem.py` (numpy only, `encode` for the sender): OFDM at 16 kHz, 36 ms symbols, DQPSK on 192 carriers (safe: DBPSK on
+96), zlib, interleaved Reed-Solomon (64 or 128 parity bytes per block), a sync symbol every 32 symbols against dropped
+samples and clock drift, and SHA-256: the text is exact or there is an error. If it always fails, turn off the audio
+enhancements of that input in Windows.
 
 **Meetings.** Watcher sees Teams on the microphone → popup "Record 'Title'?" (title and attendees from the
 calendar if an event with a Teams link is on now; otherwise "Teams call"). Two tracks: mic = **Me**, loopback of

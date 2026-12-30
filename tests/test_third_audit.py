@@ -79,9 +79,6 @@ class Recorder:
     def start(self, name):
         pass
 
-    def since(self, blocks):
-        return []
-
     def stop(self):
         if self.fail:
             raise self.fail

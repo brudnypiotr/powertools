@@ -1,15 +1,10 @@
-"""Text as sound (modem.py) over a simulated cable, and how the dictation receives it."""
+"""Text as sound (modem.py) over a simulated cable."""
 import hashlib
-import threading
-import time
 
 import numpy as np
 import pytest
 
 from powertools import modem
-from powertools.config import Settings
-from powertools.dictation import Dictation
-from powertools.engine import Result
 
 CODE = "def f(x):\n\tif x != 0 && y:\n        return {'a_b': [1, 2]}  # zażółć → ✓\r\n\n" + "\n".join(
     hashlib.sha256(bytes([i])).hexdigest() for i in range(60))       # little to compress: several blocks and segments
@@ -75,77 +70,3 @@ def test_reed_solomon_repairs_half_of_its_parity():
             block[place] ^= r.integers(1, 256)
     got, fixed, lost = modem.rs_decode(sent, 32)
     assert lost == 1 and fixed == 48 and (got[1:] == data[1:]).all()
-
-
-# ---------------------------------------------------------------- dictation
-class Cable:
-    """A recorder that hears `audio` faster than in real time."""
-    level = 0.0
-
-    def __init__(self, audio):
-        self.blocks, self.heard = [b[:, None] for b in np.array_split(audio, 20)], 0
-
-    def start(self, name):
-        self.heard = 0
-
-    def since(self, blocks):
-        self.heard = min(len(self.blocks), self.heard + 4)
-        return self.blocks[blocks:self.heard]
-
-    def stop(self):
-        return np.concatenate(self.blocks[:max(self.heard, 10)]).flatten()
-
-
-class Whisper:
-    state, info, calls = "ready", {}, 0
-
-    def submit(self, audio, done, **k):
-        self.calls += 1
-        done(Result("hello there", "en", 1, 0.1))
-
-
-class Store:
-    def __init__(self):
-        self.rows = []
-
-    def add(self, *row):
-        self.rows.append(row)
-        return len(self.rows)
-
-
-@pytest.fixture()
-def make(tmp_path, monkeypatch):
-    monkeypatch.setattr("powertools.dictation.LISTEN_S", 0.01)
-
-    def build(audio):
-        idle, pasted = threading.Event(), []
-        s = Settings(tmp_path / "s.json")
-        s.update({"replacements": [{"from": "return", "to": "WRONG"}], "dictation_cleanup": True})
-        d = Dictation(s, Whisper(), Cable(audio), Store(), lambda text, **k: pasted.append(text),
-                      lambda state: idle.set() if state in ("idle", "error") else None, cleaner=lambda t: ("WRONG", ""))
-        return d, pasted, idle
-    return build
-
-
-def test_a_signal_ends_the_dictation_itself_and_is_pasted_untouched(make):
-    d, pasted, idle = make(line(CODE))
-    assert d.toggle() == "recording"
-    assert idle.wait(10)
-    assert pasted == [CODE] and d.state == "idle" and d.engine.calls == 0
-    assert d.last["language"] == "signal" and d.store.rows[0][:2] == (CODE, CODE)
-
-
-def test_a_signal_stopped_too_early_says_so_and_pastes_nothing(make):
-    d, pasted, idle = make(line(CODE))
-    d.toggle(); d.toggle()
-    assert idle.wait(10)
-    assert pasted == [] and d.state == "error" and "cut off" in d.last["error"]
-
-
-def test_speech_still_goes_to_whisper(make):
-    d, pasted, idle = make(np.random.default_rng(1).normal(0, 0.05, 32000).astype(np.float32))
-    d.toggle()
-    time.sleep(0.2)
-    assert d.state == "recording"
-    d.toggle()
-    assert idle.wait(10) and d.engine.calls == 1

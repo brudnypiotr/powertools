@@ -27,18 +27,6 @@ desktop, in the Start menu and in Startup (`setup\setup.ps1 -NoAutostart` to ski
 
 `powertools.cmd --console` runs with the log in the window; `powertools.cmd --setup` repeats the setup.
 
-### Text from another computer as a signal
-
-A second computer can send text and code through the same microphone input without speech: a cable from its headphone
-output to this one's microphone input, and `powertools/modem.py` (one file, needs only numpy) there:
-`encode(text)` gives the samples to play (48 kHz, mono). Press **Alt+Q**, play it; the recording stops by itself at the
-end and the exact text is pasted, without Whisper, clean-up or replacements.
-
-- About 2000-3000 characters of code per second (fast) or 450 (`safe=True`, for a noisy or narrow path).
-- Reed-Solomon repairs damaged parts, a SHA-256 fingerprint checks the result: the text is exact or there is an error.
-- One way only: this computer receives and never sends. If it always fails, turn off the audio enhancements (noise
-  suppression, voice focus) of that microphone in the Windows sound settings.
-
 ### Without a (big enough) GPU
 
 Whisper tries the GPU in float16, then the GPU in the memory-saving int8_float16 mode (about a third less VRAM), then

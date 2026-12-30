@@ -9,15 +9,17 @@ import numpy as np
 
 log = logging.getLogger("powertools.audio")
 RATE = 16000
+_devices = threading.RLock()    # PortAudio's device list: nobody reads it while it is read again
 
 
 def input_devices() -> list[str]:
     """Names of input devices of the default host API, without duplicates."""
     import sounddevice as sd
 
-    default_api = sd.default.hostapi
+    with _devices:
+        default_api, devices = sd.default.hostapi, list(sd.query_devices())
     names = []
-    for d in sd.query_devices():
+    for d in devices:
         if d["max_input_channels"] > 0 and d["hostapi"] == default_api and d["name"] not in names:
             names.append(d["name"])
     return names
@@ -36,6 +38,20 @@ def resolve_device(name: str):
     return None
 
 
+def find_device(name: str) -> int:
+    """Device index for exactly this name, from a fresh list (PortAudio reads it once, so a cable plugged in again is
+    missing). Never another device: LookupError. Only while no stream of this process is open."""
+    import sounddevice as sd
+
+    with _devices:
+        sd._terminate()
+        sd._initialize()
+        for i, d in enumerate(sd.query_devices()):
+            if d["max_input_channels"] > 0 and d["hostapi"] == sd.default.hostapi and d["name"] == name:
+                return i
+    raise LookupError("it is not connected")
+
+
 class Recorder:
     def __init__(self):
         self._chunks: list[np.ndarray] = []
@@ -43,22 +59,24 @@ class Recorder:
         self._lock = threading.Lock()
         self.level = 0.0  # last block RMS, for the UI
 
-    def start(self, device_name: str = "") -> None:
+    def start(self, device_name: str = "", strict: bool = False) -> None:
+        """`strict`: this device or an error, never the Windows default."""
         import sounddevice as sd
 
         with self._lock:
             self._chunks = []
+            device = find_device(device_name) if strict else resolve_device(device_name)
             self._stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32",
-                                          device=resolve_device(device_name), callback=self._callback)
+                                          device=device, callback=self._callback)
             self._stream.start()
 
     def _callback(self, indata, frames, time_info, status) -> None:
         self._chunks.append(indata.copy())
         self.level = float(np.sqrt(np.mean(np.square(indata))))
 
-    def since(self, blocks: int) -> list[np.ndarray]:
-        """The blocks recorded after the first `blocks` ones, while the recording goes on."""
-        return self._chunks[blocks:]
+    def take(self) -> list[np.ndarray]:
+        """The blocks recorded since the last call, removed from the recording: for a stream that never ends."""
+        return [self._chunks.pop(0) for _ in range(len(self._chunks))]
 
     def stop(self) -> np.ndarray:
         with self._lock:

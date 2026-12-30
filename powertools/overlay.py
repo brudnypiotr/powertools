@@ -23,6 +23,7 @@ KEY = "#010203"                     # transparent colour
 BG, RED, AMBER, SKY, GREY, BAR = "#1e1f24", "#ff3b47", "#ffb020", "#78c8ff", "#8a8a90", "#f2f2f5"
 FPS_MS = 33
 N_BARS = 9
+SHOWN = ("recording", "receiving", "transcribing", "thinking", "error")   # states with a pill
 
 
 def cradle(t: float) -> list[tuple[float, float]]:
@@ -166,6 +167,15 @@ class Overlay:
         self.c.create_oval(W - H, 0, W, H, fill=fill, outline=fill)
         self.c.create_rectangle(r, 0, W - r, H, fill=fill, outline=fill)
 
+    def _bars(self, x0: float, t: float) -> None:
+        gap, bw = (W - 2 * 20 - 4) / (N_BARS - 1) if x0 == 20 else 9, 4
+        self.levels.append(min(1.0, self.level() * 9))
+        for i, lv in enumerate(self.levels):
+            idle = 0.12 + 0.06 * math.sin(t * 5 + i)              # gentle motion even in silence
+            h = 4 + (H - 14) * max(lv, idle)
+            x = x0 + i * gap
+            self.c.create_rectangle(x, H / 2 - h / 2, x + bw, H / 2 + h / 2, fill=BAR, outline="")
+
     def _draw(self) -> None:
         c, t = self.c, time.time() - self.since
         c.delete("all")
@@ -175,13 +185,10 @@ class Overlay:
             c.create_oval(20 - pulse - 4, H / 2 - pulse - 4, 20 + pulse + 4, H / 2 + pulse + 4,
                           fill="#3a1f24", outline="")                 # soft halo
             c.create_oval(20 - pulse, H / 2 - pulse, 20 + pulse, H / 2 + pulse, fill=RED, outline="")
-            self.levels.append(min(1.0, self.level() * 9))
-            x0, gap, bw = 40, 9, 4
-            for i, lv in enumerate(self.levels):
-                idle = 0.12 + 0.06 * math.sin(t * 5 + i)              # gentle motion even in silence
-                h = 4 + (H - 14) * max(lv, idle)
-                x = x0 + i * gap
-                c.create_rectangle(x, H / 2 - h / 2, x + bw, H / 2 + h / 2, fill=BAR, outline="")
+            self._bars(40, t)
+        elif self.state == "receiving":     # a signal, not speech: all red, only the bars
+            self._pill(RED)
+            self._bars(20, t)
         elif self.state == "transcribing":
             self._pill(BG)
             for i in range(3):
@@ -208,7 +215,7 @@ class Overlay:
                     self.root.quit()
                     return
                 self.state, self.since = state, time.time()
-                if state in ("recording", "transcribing", "thinking", "error"):
+                if state in SHOWN:
                     self.levels.extend([0.0] * N_BARS)
                     self._place(True)
                     self.root.attributes("-topmost", True)
@@ -219,7 +226,7 @@ class Overlay:
         if self.state == "error" and time.time() - self.since > 2.5:
             self.state = "idle"
             self._place(False)
-        if self.state in ("recording", "transcribing", "thinking", "error"):
+        if self.state in SHOWN:
             self._draw()
         self.root.after(FPS_MS, self._tick)
 

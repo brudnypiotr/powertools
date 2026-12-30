@@ -49,5 +49,9 @@ if /i "%~1"=="--console" (
   pause
   exit /b
 )
+if /i "%~1"=="--signal" (
+  ".venv\Scripts\python.exe" -c "%BOOT%" %*
+  exit /b
+)
 start "" ".venv\Scripts\pythonw.exe" -c "%BOOT%" %*
 exit /b 0

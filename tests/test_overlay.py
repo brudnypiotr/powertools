@@ -10,10 +10,16 @@ from powertools import overlay_art as art
 
 
 def test_pill_states_render():
-    for state in ("recording", "transcribing", "error"):
+    for state in ("recording", "receiving", "transcribing", "error"):
         img = art.pill(state, 0.4, [0.5] * 12, scale=1.25)
         assert img.size == (int(art.PILL_W * 1.25), int(art.PILL_H * 1.25))
         assert img.getchannel("A").getextrema()[1] > 200  # something opaque was drawn
+
+
+def test_a_signal_has_a_red_pill_and_speech_a_dark_one():
+    corner = (art.PILL_W // 2, 3)
+    assert art.pill("receiving", 0.4, [0.0] * 12).getpixel(corner)[:3] == art.RED[:3]
+    assert max(art.pill("recording", 0.4, [0.0] * 12).getpixel(corner)[:3]) < 40
 
 
 def test_card_buttons_inside_image():
