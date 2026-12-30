@@ -226,3 +226,11 @@ def test_the_live_assistant_notes_finds_questions_to_me_and_suggests_answers(tmp
     assert t["key"] in open_keys(a)
     a.live.tick(s)
     assert len(m.asked("live notes")) == 1                    # nothing new was said
+
+
+def test_the_recap_starts_over_and_keeps_what_the_user_taught(tmp_path):
+    a, g = updated(tmp_path)
+    a.actions.act("teams:c1", "category", "ignore")
+    a.updates.start_over()
+    d = a.state.data
+    assert d["items"] == {} and d["cursor"] == "" and not d["updated"] and d["me"]["displayName"] == "Piotr B" and d["corrections"]

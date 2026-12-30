@@ -207,6 +207,16 @@ def rule_no(h):
     h.send(200, h.app.assistant.view())
 
 
+@route("POST", "/api/assistant/start-over")
+def start_over(h):
+    """A backup of the state and the memory first (About > Back to the version before can use it), then from zero."""
+    from .. import __version__, backup
+    from ..config import data_dir, memory_dir
+    saved = backup.make(data_dir(), memory_dir(h.app.settings), __version__)
+    h.app.assistant.updates.start_over()
+    h.send(200, {**h.app.assistant.view(), "backup": str(saved)})
+
+
 @route("POST", "/api/assistant/undo-update")
 def undo_update(h):
     h.app.assistant.updates.undo()

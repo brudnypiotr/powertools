@@ -204,6 +204,20 @@ class Updates(Part):
             self.state.data["scanned"] = time.time()
             self.state.save()
 
+    KEPT_ON_START = ("me", "people", "people_at", "corrections", "muted", "hidden", "rules_no")
+
+    def start_over(self) -> None:
+        """The Recap from zero: no tasks, no cursor, so the first look back comes again. Who I am, people, corrections and
+        the memory files (profile, projects, rules, style) stay; the backup taken before it has everything."""
+        if self.running:
+            raise ValueError("an update is running")
+        with self.state.lock:
+            kept = {k: self.state.data[k] for k in self.KEPT_ON_START if k in self.state.data}
+            self.state.data.clear()
+            self.state.data.update({**State(self.state.path.with_name("none.json")).data, **kept})
+            self.state.save()
+        self._before.unlink(missing_ok=True)
+
     def accept_review(self) -> None:
         with self.state.lock:
             for i in self.state.all():

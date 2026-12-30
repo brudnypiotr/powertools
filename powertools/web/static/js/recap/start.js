@@ -1,5 +1,5 @@
 // The first look back: how far (30, 60, 90 or 365 days, each with what it costs), then the review of what it found.
-import { $, api, bar, button, cap, draw, esc, plain, say, toast } from "../core.js";
+import { $, api, bar, button, cap, draw, esc, plain, say, sure, toast } from "../core.js";
 import { withToken } from "./connect.js";
 import { R, V, loadRecap, select } from "./store.js";
 
@@ -63,5 +63,9 @@ $("#today-body").addEventListener("submit", async (e) => {
     setTimeout(loadRecap, 300);
   } catch (err) { say(err.message); }
 }, true);
+
+$("#start-over").addEventListener("click", (e) => sure(e.target, "All tasks go; profile, projects and rules stay.", [["Start over", async () => {
+  try { await api("POST", "/api/assistant/start-over"); est = null; select(""); await loadRecap(); toast("From zero: Today shows the first look back", 5000); } catch (err) { say(err.message); }
+}]]));
 
 export { bodyReview, bodyStart };
