@@ -2,6 +2,7 @@
 a whole Update, merged projects and the model of each tier."""
 
 import json
+import re
 
 from powertools.brain import Brain
 
@@ -273,3 +274,11 @@ def test_the_count_goes_on_without_teams(tmp_path, monkeypatch):
     e = a.updates.estimate()
     assert e["ranges"][0]["mail"] >= 1 and e["ranges"][0]["teams"] == 0
     assert e["problems"] == ["Teams could not be counted: HTTP 403 Forbidden: no Chat.Read"]
+
+
+def test_live_pages_have_no_empty_sections(tmp_path):
+    """The wiki's lint reports a heading without lines; an Update that changed nothing still says so."""
+    a, g = make(tmp_path, auto_drafts=False)
+    for body in (a.wiki._today({"report": {"at": "2026-12-31T10:00:00"}}), a.wiki._today({}), a.wiki._tasks({"tasks": []}), a.wiki._projects({"matters": [{"id": "m1", "title": "Rules", "status": "active"}], "tasks": []})):
+        parts = re.split(r"^#+ .*$", body, flags=re.M)[1:]
+        assert all(p.strip() for p in parts), body

@@ -171,7 +171,7 @@ Finished tasks come as sources through the inbox (`tasks/` of the powertools exp
         return "\n".join(out)
 
     def _today(self, view: dict) -> str:
-        out = ["# Powertools Today", ""]
+        out = ["# Powertools Today", "", "The day as powertools sees it.", ""]
         brief = view.get("brief") or {}
         if brief.get("lines"):
             out += ["## Brief", "", *[f"- {_clean(x)}" for x in brief["lines"]], ""]
@@ -183,10 +183,12 @@ Finished tasks come as sources through the inbox (`tasks/` of the powertools exp
             for label, k in (("New", "new"), ("Changed", "updated"), ("Closed by themselves", "closed")):
                 if r.get(k):
                     out += [f"{label}:", *[f"- {_clean(t.get('name') or t.get('action') or t.get('summary') or t['title'])}" for t in r[k][:30]], ""]
+            if not any(r.get(k) for k in ("new", "updated", "closed")):
+                out += ["- nothing changed", ""]   # a heading without lines is an empty section for the wiki's lint
         return "\n".join(out)
 
     def _projects(self, view: dict) -> str:
-        out = ["# Powertools Projects", ""]
+        out = ["# Powertools Projects", "", "Projects that are not closed, with their open tasks.", ""]
         tasks = view.get("tasks", [])
         for m in view.get("matters", []):
             if m["status"] == "closed":
@@ -195,7 +197,7 @@ Finished tasks come as sources through the inbox (`tasks/` of the powertools exp
             link = self.page_for(m["title"], "projects")
             out += [f"## {m['title']}" + (f" ({link})" if link else ""), "", f"Status: {m['status']}" + (f", back on {m['return_on']}" if m.get("return_on") else ""),
                     "", _clean(m.get("state") or "No state yet."), "", *[self._line(t) for t in mine], ""]
-        return "\n".join(out) if len(out) > 2 else "# Powertools Projects\n\nNo projects yet."
+        return "\n".join(out) if len(out) > 4 else "# Powertools Projects\n\nNo projects yet."
 
     def _meetings(self, view: dict) -> str:
         out = ["# Powertools Meetings Ahead", ""]
