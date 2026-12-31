@@ -77,7 +77,7 @@ const TURN = [["again", "✎", "Edit the question"], ["copy", "⧉", "Copy the a
 const turn = (t) => `<div class="turn" data-id="${esc(t.id)}"><div class="q">${t.about ? `<small>${esc(t.about)}</small>` : ""}${esc(t.question)}</div>
   <div class="a"><div class="text">${esc(t.answer)}</div>${t.sources.length ? `<div class="muted small">${t.sources.map(source).join(", ")}</div>` : ""}${t.edits.map(edit).join("")}${(t.actions || []).map(action).join("")}
   <span class="tools">${TURN.map(([c, sign, label]) => `<button type="button" data-c="${c}" title="${label}" aria-label="${label}">${sign}</button>`).join("")}</span></div></div>`;
-const hello = () => `<p class="lead">Answers come from your matters, mail, chats, calendar and notes, with sources. Say what is different and it is remembered.</p>
+const hello = () => `<p class="lead">Answers come from your projects, mail, chats, calendar and notes, with sources. Say what is different and it is remembered.</p>
   <p class="writefor">${IDEAS.map((x) => button(x, "inbtn", { c: "ask", q: x })).join("")}</p>`;
 function render() {
   const asking = waiting ? `<div class="turn"><div class="q">${esc(waiting)}</div><div class="a muted">Thinking...</div></div>` : "";

@@ -71,7 +71,7 @@ class Digest(Part):
         job.total, job.done = len(todo), 0
         job.note(f"{len(found)} conversation(s), {len(todo)} new or changed")
         self.sorting.sort(todo, job, self.progress.say)
-        self.progress.step("matching to matters")          # Stop pressed while sorting ends here
+        self.progress.step("matching to projects")          # Stop pressed while sorting ends here
         fresh = [i for i in self.state.all() if i.get("fresh") and not i.get("pending") and not i.get("error")]
         unfiled = self.filing.match(fresh)
         touched, failed = self.filing.to_matters(fresh)

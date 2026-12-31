@@ -138,7 +138,7 @@ function suggestions() {
   const one = (s) => `<div class="suggest" data-key="${esc(s.items[0].key)}"><input aria-label="Name of the matter" value="${esc(s.name)}">
     <span class="muted small">${esc(s.items.map((x) => plain(x.title)).join(", "))}</span>
     <div>${button("Create it", "", { do: "new_matter" })}${button("No", "quietbtn", { do: "no_matter" })}</div></div>`;
-  return R.suggested.length ? `<h2>A new matter?</h2>${R.suggested.map(one).join("")}` : "";
+  return R.suggested.length ? `<h2>A new project?</h2>${R.suggested.map(one).join("")}` : "";
 }
 const MISSED = `<form class="feedback"><label>What did the Recap miss today?<input name="t" placeholder="One sentence; the next Update learns from it"></label><button>Save</button></form>`;
 

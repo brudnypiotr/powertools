@@ -78,7 +78,7 @@ class Filing(Part):
 
     def update_files(self, touched: list[str], step: Callable[[str], None]) -> None:
         for n, mid in enumerate(touched, 1):
-            step(f"updating matter {n}/{len(touched)}")
+            step(f"updating project {n}/{len(touched)}")
             try:
                 meta, body = self.kit.memory.matter(mid)
                 tl = section(body, "Timeline")

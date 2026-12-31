@@ -220,7 +220,7 @@ class Memory:
     def rename_matter(self, mid: str, title: str) -> None:
         title = one(title)[:80]
         if not title:
-            raise ValueError("a matter needs a name")
+            raise ValueError("a project needs a name")
         with self.lock:
             meta, body = self.matter(mid)
             body = re.sub(r"^# .*$", lambda _: "# " + title, body, count=1, flags=re.M)
@@ -269,7 +269,7 @@ class Memory:
     def create_matter(self, title: str, keys: list[str] = ()) -> str:
         title = " ".join(title.split())[:80]
         if not title:
-            raise ValueError("a matter needs a name")
+            raise ValueError("a project needs a name")
         with self.lock:
             mid = base = export.slug(title, 50)
             n = 2

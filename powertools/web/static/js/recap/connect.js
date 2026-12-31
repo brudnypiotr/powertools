@@ -17,7 +17,7 @@ function bodyConnect(force) {
     <ol class="steps3">${steps.map((t, n) => `<li class="${state(n)}"><i>${n + 1}</i>${t}</li>`).join("")}</ol>
     <p>${button(waiting ? "Waiting for the copy..." : "Open Graph Explorer", "primary", { do: "token-get", k: "t1" }, waiting ? "disabled" : "")} ${button("Not now", "quietbtn", { do: "token-no", k: "t2" })}</p>
     <details id="token-paste"><summary class="muted">Paste it myself</summary><form class="fixline" id="token-form"><input type="password" name="token" data-k="t3" aria-label="Access token" placeholder="Access token"><button>Connect</button></form></details>
-    <p class="muted">Everything already read stays here: drafts, Ask, matters and meeting cards work without it.</p>`, force);
+    <p class="muted">Everything already read stays here: drafts, Ask, projects and meeting cards work without it.</p>`, force);
   bar("#today-bar", "");
 }
 async function recapToken() {   // called when a token was saved, here or in another tab

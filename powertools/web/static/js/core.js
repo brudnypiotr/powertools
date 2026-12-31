@@ -49,7 +49,7 @@ const ago = (iso) => {
 };
 const url = (u) => (/^https?:\/\//.test(u || "") ? esc(u) : "");
 const SRC = { mail: "Mail", teams: "Teams", jira: "Jira", meeting: "Meeting" };
-const ORIGIN = { mail: "Email", teams: "Teams", meeting: "Meeting" };   // where a task came from, on its row
+const ORIGIN = { mail: "Email", teams: "Teams", meeting: "Meeting", jira: "Jira" };   // where a task came from, on its row
 const originPill = (source) => (source === undefined ? "" : `<i class="origin origin-${ORIGIN[source] ? source : "other"}">${ORIGIN[source] || "Other"}</i>`);
 const clockOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const dayOf = (iso) => new Date(iso).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
