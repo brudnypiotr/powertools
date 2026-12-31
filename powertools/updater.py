@@ -74,7 +74,7 @@ def about(fetch: bool = False) -> dict:
         info["changelog"] = _log("HEAD", 40)
         info["dirty"] = bool(git("status", "--porcelain", "--untracked-files=no"))
         if fetch:
-            git("fetch", "--quiet", "origin", timeout=40)
+            git("fetch", "--quiet", "origin", timeout=180)  # a corporate proxy can take minutes; 40 s was too short
         upstream = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
         info["upstream"] = upstream
         info["pending"] = _log(f"HEAD..{upstream}", 50)
