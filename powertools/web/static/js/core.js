@@ -49,6 +49,8 @@ const ago = (iso) => {
 };
 const url = (u) => (/^https?:\/\//.test(u || "") ? esc(u) : "");
 const SRC = { mail: "Mail", teams: "Teams", jira: "Jira", meeting: "Meeting" };
+const ORIGIN = { mail: "Email", teams: "Teams", meeting: "Meeting" };   // where a task came from, on its row
+const originPill = (source) => (source === undefined ? "" : `<i class="origin origin-${ORIGIN[source] ? source : "other"}">${ORIGIN[source] || "Other"}</i>`);
 const clockOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const dayOf = (iso) => new Date(iso).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
@@ -103,8 +105,8 @@ const tag = (text, kind = "") => (text ? `<span class="ptag ${kind}">${esc(text)
 const GAP = `<span class="grow"></span>`;
 // one row of a list: { id, title, sub, tag, kind, time, current }
 const rowHtml = (r) => `<button type="button" class="prow"${attrs({ row: r.id, k: r.id || "brief" })} aria-current="${!!r.current}">
-  ${r.time ? `<time>${esc(r.time)}</time>` : ""}<span class="ptext"><b>${r.unread ? `<i class="dot" title="New"></i>` : ""}${esc(r.title)}</b><span>${esc(r.sub)}</span></span>${tag(r.tag, r.kind)}</button>`;
+  ${r.time ? `<time>${esc(r.time)}</time>` : ""}<span class="ptext"><b>${r.unread ? `<i class="dot" title="New"></i>` : ""}${originPill(r.src)}${esc(r.title)}</b><span>${esc(r.sub)}</span></span>${tag(r.tag, r.kind)}</button>`;
 const outLink = (href, text, kind = "") => `<a class="btnlink ${kind}" href="${url(href)}" target="_blank" rel="noopener" data-k="${esc(text)}">${esc(text)}</a>`;
 
 export { GAP, attrs, button, outLink, rowHtml, tag };
-export { $, SRC, sure, ago, api, bar, busyBtn, cap, clockOf, dayOf, draw, esc, isLocked, isToday, link, list, plain, plusDays, say, segments, setLabel, setText, toast, typingIn, url };
+export { $, SRC, originPill, sure, ago, api, bar, busyBtn, cap, clockOf, dayOf, draw, esc, isLocked, isToday, link, list, plain, plusDays, say, segments, setLabel, setText, toast, typingIn, url };

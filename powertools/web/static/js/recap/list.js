@@ -10,7 +10,7 @@ const TOP = new Set();      // keys shown in Top, left out of the other groups
 const kindOf = (i) => (i.category === "waiting" ? "wait" : "me");
 const item = (kind) => (i) => {
   const who = i.person || i.people || SRC[i.source] || "";
-  return { id: i.key, i, kind, title: i.error ? "Not sorted: " + plain(i.title) : cap(i.name || i.action || i.summary || plain(i.title)),
+  return { id: i.key, i, kind, src: i.source || "", title: i.error ? "Not sorted: " + plain(i.title) : cap(i.name || i.action || i.summary || plain(i.title)),
     mark: i.star ? "★" : i.prio && !i.prio_off && kind !== "closed" ? "◆" : "",
     sub: [who, plain(i.title), i.matter_title].filter(Boolean).join(", "), tag: itemTag(kind, i), hot: kind !== "closed" && (!!i.due || i.quiet), unread: !!i.unread };
 };

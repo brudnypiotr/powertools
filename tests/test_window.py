@@ -623,6 +623,18 @@ def test_a_working_button_is_stop(win):
 
 
 # ---------------------------------------------------------------- tasks
+def test_rows_say_where_a_task_came_from(win):
+    page = win.open()
+    win.update()
+    sync.expect(page.locator("#today-rows .prow .origin-mail").first).to_have_text("Email")
+    sync.expect(page.locator("#today-rows .prow .origin-teams").first).to_have_text("Teams")
+    page.click("[data-tab=tasks]")
+    page.fill("#task-new [name=name]", "Book the offsite room")
+    page.click("#task-new button")
+    sync.expect(page.locator("#tasks-rows .trow", has_text="Book the offsite room").locator(".origin-other")).to_have_text("Other")
+    sync.expect(page.locator("#tasks-rows .origin-mail").first).to_have_text("Email")
+
+
 def test_tasks_are_made_by_hand_picked_and_closed_together(win):
     page = win.open()
     win.update()

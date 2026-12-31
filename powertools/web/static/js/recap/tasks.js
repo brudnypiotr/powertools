@@ -1,6 +1,6 @@
 // Tasks: every open task, filtered and grouped, several at once (done, later, project, star, merge), and a new one by hand.
 // A click opens the task in Today.
-import { $, api, button, cap, draw, esc, plain, plusDays, say, toast } from "../core.js";
+import { $, api, button, cap, draw, esc, originPill, plain, plusDays, say, toast } from "../core.js";
 import { onTab, showTab } from "../tabs.js";
 import { showItem } from "./body.js";
 import { R, V, loadRecap, onRecap } from "./store.js";
@@ -19,7 +19,7 @@ function shown() {
 function row(t) {
   const sub = [KIND[t.category], t.person || t.people, t.due && "until " + t.due, t.matter_title, t.sources_n > 1 && `${t.sources_n} conversations`].filter(Boolean).join(" · ");
   return `<div class="trow"><input type="checkbox" data-pick="${esc(t.key)}" aria-label="Pick" ${picked.has(t.key) ? "checked" : ""}>
-    <span class="ttext" data-open="${esc(t.key)}" role="button" tabindex="0"><b>${esc(mark(t) + name(t))}</b><span>${esc(sub)}</span></span></div>`;
+    <span class="ttext" data-open="${esc(t.key)}" role="button" tabindex="0"><b>${originPill(t.source || "")}${esc(mark(t) + name(t))}</b><span>${esc(sub)}</span></span></div>`;
 }
 function renderTasks() {
   if (!R) return;
