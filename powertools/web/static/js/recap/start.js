@@ -3,7 +3,7 @@ import { $, api, bar, button, cap, draw, esc, plain, say, sure, toast } from "..
 import { withToken } from "./connect.js";
 import { R, V, loadRecap, select } from "./store.js";
 
-let est = null, asking = false;
+let est = null, asking = false, failed = "";
 const name = (i) => cap(i.name || i.action || i.summary || plain(i.title));
 function tile(r) {
   const cost = R.llm && R.llm.provider === "copilot" ? (r.credits_known ? `about ${r.credits} AI credits` : `about ${r.credits} AI credits (a guess until the first ones are known)`) : "on this laptop, no credits";
@@ -13,20 +13,22 @@ function tile(r) {
 async function ask() {
   if (asking) return;
   asking = true;
-  try { await withToken(async () => { est = await api("GET", "/api/assistant/estimate"); }); } catch (e) { if (e.message !== "token") say(e.message); }
+  failed = "";
+  try { await withToken(async () => { est = await api("GET", "/api/assistant/estimate"); }); } catch (e) { failed = e.message; }
   asking = false;
+  if (V.mode !== "start") return;    // without a token the connect step shows; the count goes on after it
   bodyStart(true);
 }
 function bodyStart(force) {
   if (!est) {
     draw("#today-body", `<div class="form setup"><h2 class="big">How far back should it look?</h2><p class="lead">The first look reads your mail, chats and Jira of that time and turns them into tasks for you to review. It counts first, so you see what it costs.</p>
-      <p>${button("Count", "primary", { do: "estimate", k: "est" })}</p></div>`, force);
+      ${failed ? `<p class="warn">Counting did not work: ${esc(failed)}</p>` : ""}<p>${button("Count", "primary", { do: "estimate", k: "est" })}</p></div>`, force);
     bar("#today-bar", "");
     return;
   }
   draw("#today-body", `<form class="form setup" data-start="1"><h2 class="big">How far back should it look?</h2>
     <p class="lead">Mail in which you are only in copy is first looked through by the cheap model; what it keeps and everything else is sorted by the main one. Nothing is sent.</p>
-    ${est.ranges.map(tile).join("")}<div class="row0"><button class="primary">Start</button>${button("Count again", "quietbtn", { do: "estimate" })}</div></form>`, force);
+    ${(est.problems || []).map((p) => `<p class="warn">${esc(p)}</p>`).join("")}${est.ranges.map(tile).join("")}<div class="row0"><button class="primary">Start</button>${button("Count again", "quietbtn", { do: "estimate" })}</div></form>`, force);
   bar("#today-bar", "");
 }
 

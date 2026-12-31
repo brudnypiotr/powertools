@@ -260,3 +260,16 @@ def test_an_attached_wiki_gets_live_pages_and_is_read_as_a_source(tmp_path):
 def test_without_a_wiki_nothing_is_written(tmp_path):
     a, g = updated(tmp_path)
     assert a.write_wiki() == 0 and a.wiki.find("rule 12") == []
+
+
+def test_the_count_goes_on_without_teams(tmp_path, monkeypatch):
+    from powertools.assistant import collect
+    from powertools.graph.client import GraphError
+    a, g = make(tmp_path, auto_drafts=False)
+
+    def no_teams(*_a, **_k):
+        raise GraphError(403, "Forbidden", "no Chat.Read")
+    monkeypatch.setattr(collect.teams, "list_chats", no_teams)
+    e = a.updates.estimate()
+    assert e["ranges"][0]["mail"] >= 1 and e["ranges"][0]["teams"] == 0
+    assert e["problems"] == ["Teams could not be counted: HTTP 403 Forbidden: no Chat.Read"]

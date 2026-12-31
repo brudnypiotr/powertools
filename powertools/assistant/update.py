@@ -165,7 +165,12 @@ class Updates(Part):
         far = now - timedelta(days=max(RANGES))
         me = self.kit.graph.g.get("/me", {"$select": "id,displayName,mail,userPrincipalName"})
         threads = collect.mail.search_threads(g, since=far, limit=8000)
-        chats = [c for c in collect.teams.list_chats(g, me.get("id", ""), 1000) if c["last"]]
+        problems = []
+        try:
+            chats = [c for c in collect.teams.list_chats(g, me.get("id", ""), 1000) if c["last"]]
+        except GraphError as e:          # a token without Teams still counts the mail
+            chats = []
+            problems.append(f"Teams could not be counted: {e}")
         cloud = getattr(self.kit.llm, "is_cloud", False)
         seconds = (6.0 if cloud else 15.0) / max(1, getattr(self.kit.llm, "parallel", 1))
         known = bool(getattr(self.kit.llm, "usage", None)) and any(d.get("by", {}).get("triage") for d in self.kit.llm.usage.days.values())
@@ -177,7 +182,7 @@ class Updates(Part):
             calls = round((min(mails, SCAN_MOST["mail"]) + min(talks, SCAN_MOST["teams"])) * 0.7)   # about 3 in 10 are automatic or a copy
             out.append({"days": days, "mail": mails, "teams": talks, "calls": calls, "minutes": max(1, round(calls * seconds / 60)),
                         "credits": round(calls * self._per_call(), 1) if cloud else 0.0, "credits_known": known, "cut": mails > SCAN_MOST["mail"]})
-        return {"ranges": out, "cloud": cloud, "model": getattr(self.kit.llm, "model", "")}
+        return {"ranges": out, "cloud": cloud, "model": getattr(self.kit.llm, "model", ""), "problems": problems}
 
     def _screen(self, found: list[dict], plan: Plan) -> None:
         """Mail where I am only in copy and never wrote goes first to the cheap model: what it does not keep is not sorted
