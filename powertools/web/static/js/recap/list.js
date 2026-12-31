@@ -1,6 +1,7 @@
 // Today, the list on the left.
 import { $, SRC, ago, button, cap, clockOf, draw, esc, isToday, plain, rowHtml, segments, setText } from "../core.js";
 import { renderBody } from "./body.js";
+import { connectDone, tokenMin } from "./connect.js";
 import { renderSetup } from "./setup.js";
 import { R, V, meetingsToday, onRecap, openOfMine, opened, running } from "./store.js";
 
@@ -83,7 +84,8 @@ function renderToday() {
   const job = R.job || {};
   renderHead();
   if (!R.setup_done) return renderSetup();
-  if (job.state === "needs_token" && V.mode !== "connect" && V.asked !== job.id) { V.asked = job.id; V.mode = "connect"; }
+  if (job.state === "needs_token" && V.mode !== "connect" && V.asked !== job.id) { V.asked = job.id; V.mode = "connect"; V.connectMin = tokenMin(); }
+  connectDone(job);
   if (!R.updated && !running() && job.state !== "needs_token" && V.mode === "brief") { V.sel = "start"; V.mode = "start"; }   // the first look back
   if (R.updated && V.mode === "start") { V.sel = ""; V.mode = "brief"; }
   segments("#today-tabs", TABS.map(([id, name]) => [id, name, shownRows(id).length]), V.tab, "seg");

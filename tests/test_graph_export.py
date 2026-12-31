@@ -219,3 +219,20 @@ def test_token_caught_from_clipboard(tmp_path, monkeypatch):
             break
         time.sleep(0.02)
     assert saved == [good] and svc.watch["result"] == "saved" and cleared == [1] and clip[0] == ""
+
+
+def test_copying_the_token_already_saved_ends_the_wait(tmp_path):
+    """A second copy of the same, still valid token (pasted before, or Renew pressed twice) is a success, not a wait."""
+    svc = GraphService(Settings(tmp_path / "s.json"), Store(tmp_path / "db.sqlite"))
+    good = "eyJhbGciOiJub25lIn0." + base64.urlsafe_b64encode(json.dumps(
+        {"aud": "https://graph.microsoft.com", "exp": int(time.time()) + 3600}).encode()).decode().rstrip("=") + ".sig"
+    svc.tokens.get = lambda: good
+    svc.tokens.expires_in = lambda: 3600
+    saved = []
+    svc.set_token = lambda t: saved.append(t) or {}
+    svc.watch_clipboard(5, read=lambda: good, clear=lambda: None, interval=0.02)
+    for _ in range(100):
+        if not svc.watch["active"]:
+            break
+        time.sleep(0.02)
+    assert not svc.watch["active"] and svc.watch["result"] == "saved" and saved == []

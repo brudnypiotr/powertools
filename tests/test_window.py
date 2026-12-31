@@ -114,6 +114,19 @@ def test_an_update_without_a_token_waits_and_goes_on_by_itself(win):
     sync.expect(page.locator("#today-status")).to_contain_text("As of", timeout=15000)
 
 
+def test_the_token_step_closes_when_a_newer_token_came_another_way(win):
+    page = win.open()
+    win.update()
+    win.app.graph.tokens.clear()
+    page.reload()
+    page.click("#side-renew")
+    see(page, "#today-body", "access")
+    demo.token(win.app)                     # saved without this step: the clipboard watcher, another tab
+    page.click("[data-tab=tasks]")
+    page.click("[data-tab=recap]")
+    sync.expect(page.locator("#today-body")).not_to_contain_text("Open the Access token tab", timeout=5000)
+
+
 def test_a_draft_goes_to_outlook_once(win):
     page = win.open()
     win.update()

@@ -102,6 +102,9 @@ class GraphService:
                         tok = graph_token_in(read())
                     except Exception:
                         tok = ""
+                    if tok and tok == current and self.tokens.expires_in() > 60:
+                        self.watch["result"] = "saved"     # the copied token is the one already saved: connected
+                        return
                     if tok and tok != current:
                         try:
                             self.set_token(tok)

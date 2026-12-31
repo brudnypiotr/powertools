@@ -4,7 +4,16 @@ import { onToken } from "../graph.js";
 import { renderToday } from "./list.js";
 import { R, V, backToItem, loadRecap } from "./store.js";
 
-function openConnect(then) { if (then) V.pending = then; V.mode = "connect"; if (R && R.setup_done) renderToday(); else loadRecap(); }
+function openConnect(then) { if (then) V.pending = then; V.mode = "connect"; V.connectMin = tokenMin(); if (R && R.setup_done) renderToday(); else loadRecap(); }
+const tokenMin = () => (R && R.graph && R.graph.has_token ? R.graph.expires_min : -1);
+function connectDone(job) {   // a newer token than when the step opened, however it came (copy, paste, another tab): the step closes
+  if (V.mode !== "connect" || job.state === "needs_token" || tokenMin() <= (V.connectMin ?? -1)) return false;
+  const then = V.pending;
+  V.pending = null;
+  backToItem();
+  if (then) then().catch((e) => say(e.message));
+  return true;
+}
 const HEADS = { half: "One step to finish the Update", pending: "One step to go on", paused: "One step to read your mail", renew: "Renew the access" };
 function bodyConnect(force) {
   const paused = R.job && R.job.state === "needs_token", waiting = R.graph.watch && R.graph.watch.active, goesOn = paused || V.pending;
@@ -34,4 +43,4 @@ async function withToken(fn) {   // runs it; without a valid token it waits for 
 
 onToken(recapToken);
 
-export { bodyConnect, openConnect, withToken };
+export { bodyConnect, connectDone, openConnect, tokenMin, withToken };
